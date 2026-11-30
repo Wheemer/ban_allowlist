@@ -21,6 +21,7 @@ async def configuration_transaction(hass: HomeAssistant) -> AsyncIterator[None]:
     from .dns_allowlist import async_refresh_dns_allowlist
     from .entry_helpers import entry_geoip_enabled, entry_sidebar_panel_enabled
     from .geoip import async_prepare_geoip_reader, close_geoip_reader
+    from .live_settings import async_commit_settings
     from .network_policy import apply_ban_settings, apply_blocked_networks
     from .nginx_proxy_manager import (
         async_disable_npm,
@@ -37,13 +38,17 @@ async def configuration_transaction(hass: HomeAssistant) -> AsyncIterator[None]:
         npm_options = entry_npm_config(entry)
         try:
             yield
+            await async_commit_settings(hass, entry)
         except BaseException as original_error:
 
             async def restore() -> None:
                 current_npm = entry_npm_config(entry)
+                npm_cleanup_error = None
                 try:
                     if current_npm.get("enabled") and not npm_options.get("enabled"):
                         await async_disable_npm(hass)
+                except Exception as err:
+                    npm_cleanup_error = err
                 finally:
                     hass.config_entries.async_update_entry(entry, options=options)
                 await async_refresh_dns_allowlist(hass)
@@ -56,6 +61,7 @@ async def configuration_transaction(hass: HomeAssistant) -> AsyncIterator[None]:
                 await async_register_panel(
                     hass, sidebar_enabled=entry_sidebar_panel_enabled(entry)
                 )
+                await async_commit_settings(hass, entry)
                 if npm_options.get("enabled"):
                     try:
                         await async_sync_npm(hass)
@@ -64,8 +70,12 @@ async def configuration_transaction(hass: HomeAssistant) -> AsyncIterator[None]:
                         # it must not leave a failed transaction's options committed.
                         hass.config_entries.async_update_entry(entry, options=options)
                         raise
-                else:
+                elif npm_cleanup_error is None:
                     schedule_npm_sync(hass)
+                if npm_cleanup_error is not None:
+                    raise HomeAssistantError(
+                        f"Local policy was restored, but proxy cleanup failed: {npm_cleanup_error}"
+                    ) from npm_cleanup_error
 
             task = asyncio.create_task(restore())
             try:

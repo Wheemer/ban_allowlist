@@ -6,6 +6,7 @@ import stat
 import pytest
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.ip_ban_manager.const import (
     ATTR_BANNED_IPS,
@@ -18,6 +19,29 @@ from custom_components.ip_ban_manager.file_store import config_export_path
 from custom_components.ip_ban_manager.live_settings import settings_path
 
 from .test_setup import setup_ip_ban_manager
+
+
+@pytest.mark.asyncio
+async def test_panel_save_failure_keeps_previous_settings(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unwritable live file must not acknowledge or retain a failed save."""
+    from custom_components.ip_ban_manager import live_settings, panel
+
+    await setup_ip_ban_manager(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    before = dict(entry.options)
+    path = settings_path(hass)
+    old_file = path.read_bytes()
+
+    def fail_write(*_args: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(live_settings, "atomic_write_text", fail_write)
+    with pytest.raises(HomeAssistantError, match="Could not save"):
+        await panel.async_panel_set_options(hass, {"login_attempts_threshold": 23})
+    assert entry.options == before
+    assert path.read_bytes() == old_file
 
 
 @pytest.mark.asyncio

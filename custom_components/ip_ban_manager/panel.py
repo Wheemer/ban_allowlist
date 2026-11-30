@@ -21,6 +21,7 @@ from .activity import (
     without_disallowed_activity,
     without_policy_denied_activity,
 )
+from .ban_lookup import _is_allowed, _normalize_remote_addr
 from .const import (
     ALLOWED_REGION_ANYWHERE,
     ATTR_BACKUP,
@@ -87,6 +88,7 @@ from .geoip import (
     close_geoip_reader,
     geoip_location_for_ip,
     geoip_reader,
+    geoip_regions_allow_ip,
     geoip_status,
 )
 from .i18n import async_load_panel_translations, async_normalize_language
@@ -120,6 +122,7 @@ from .status import async_current_status
 from .storage_keys import (
     KEY_ALLOWLIST,
     KEY_CONFIG_ENTRY,
+    KEY_INTERNAL_BYPASS_NETWORKS,
     KEY_PANEL_MODULE_URL,
     KEY_PANEL_REGISTERED,
     KEY_PANEL_SIDEBAR_ENABLED,
@@ -332,15 +335,19 @@ def _config_entry(hass: HomeAssistant) -> ConfigEntry:
     raise KeyError(KEY_CONFIG_ENTRY)
 
 
-async def async_panel_set_options(hass: HomeAssistant, options: object) -> None:
+async def async_panel_set_options(
+    hass: HomeAssistant, options: object, *, client_address: str | None = None
+) -> None:
     """Persist and apply panel-managed booleans and threshold."""
     from .configuration_transaction import configuration_transaction
 
     async with configuration_transaction(hass):
-        await _async_panel_set_options(hass, options)
+        await _async_panel_set_options(hass, options, client_address=client_address)
 
 
-async def _async_panel_set_options(hass: HomeAssistant, options: object) -> None:
+async def _async_panel_set_options(
+    hass: HomeAssistant, options: object, *, client_address: str | None = None
+) -> None:
     """Apply validated options within the caller's rollback boundary."""
     if not isinstance(options, dict):
         raise HomeAssistantError("Options must be a JSON object.")
@@ -490,6 +497,23 @@ async def _async_panel_set_options(hass: HomeAssistant, options: object) -> None
     else:
         close_geoip_reader(hass)
     if region_changed:
+        if client_address and region_settings["public_region_enabled"]:
+            client_ip = _normalize_remote_addr(ip_address(client_address))
+            exempt = _is_allowed(client_ip, hass.http.app.get(KEY_ALLOWLIST, ())) or (
+                _is_allowed(
+                    client_ip, hass.http.app.get(KEY_INTERNAL_BYPASS_NETWORKS, ())
+                )
+            )
+            if not exempt and not await hass.async_add_executor_job(
+                geoip_regions_allow_ip,
+                hass,
+                client_ip,
+                frozenset(region_settings["public_region_rules"]),
+            ):
+                raise HomeAssistantError(
+                    "This Public Region Lock change would block your current connection. "
+                    "Keep your current region in the list or make the change from your local network."
+                )
         current_options.update(region_settings)
         # The saved list replaces the old single-region selector and overrides.
         current_options[CONF_ALLOWED_REGION_MODE] = ALLOWED_REGION_ANYWHERE

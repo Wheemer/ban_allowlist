@@ -9,6 +9,28 @@ from .test_setup import *
 
 
 @pytest.mark.asyncio
+async def test_region_lock_rejects_change_that_blocks_current_client(hass, monkeypatch):
+    """Keep the live policy unchanged if the admin would lose access."""
+    await setup_ip_ban_manager(hass)
+    monkeypatch.setattr(ban_panel, "path_is_file", lambda _: True)
+    monkeypatch.setattr(ban_panel, "geoip_reader", lambda _: object())
+    monkeypatch.setattr(ban_panel, "geoip_regions_allow_ip", lambda *_: False)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    before = dict(entry.options)
+    with pytest.raises(HomeAssistantError, match="would block your current connection"):
+        await ban_panel.async_panel_set_options(
+            hass,
+            {
+                "public_region_enabled": True,
+                "public_region_rules": {"CA-NL": 5},
+                "confirmed": True,
+            },
+            client_address="8.8.8.8",
+        )
+    assert entry.options == before
+
+
+@pytest.mark.asyncio
 async def test_region_lock_changes_preserve_independent_thresholds(hass):
     await setup_ip_ban_manager(hass)
     thresholds = {"CA": 10, "CA-NL": 8, "US": 3}

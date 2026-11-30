@@ -247,13 +247,15 @@ def geoip_resolve_download_host_via_https() -> list[str]:
 
 
 @contextmanager
-def open_geoip_download_url(url: str) -> Iterator[HTTPResponse]:
+def open_geoip_download_url(url: str, *, method: str = "GET") -> Iterator[HTTPResponse]:
     """Open a GeoIP download URL, bypassing local DNS only when it is sinkholed."""
     parsed = urlsplit(url)
     host = parsed.hostname or "download.db-ip.com"
     if not geoip_download_host_is_blocked(host):
         request = UrlRequest(
-            url, headers={"User-Agent": f"IPBanManager/{integration_version()}"}
+            url,
+            method=method,
+            headers={"User-Agent": f"IPBanManager/{integration_version()}"},
         )
         with urlopen(request, timeout=DBIP_DOWNLOAD_TIMEOUT) as response:
             yield response
@@ -280,28 +282,42 @@ def open_geoip_download_url(url: str) -> Iterator[HTTPResponse]:
             tls_socket = context.wrap_socket(raw_socket, server_hostname=host)
             tls_socket.sendall(
                 (
-                    f"GET {target} HTTP/1.1\r\n"
+                    f"{method} {target} HTTP/1.1\r\n"
                     f"Host: {host}\r\n"
                     f"User-Agent: IPBanManager/{integration_version()}\r\n"
                     "Accept: application/octet-stream\r\n"
                     "Connection: close\r\n\r\n"
                 ).encode("ascii")
             )
-            fallback_response = HTTPResponse(tls_socket)
+            fallback_response = HTTPResponse(tls_socket, method=method)
             fallback_response.begin()
             if fallback_response.status != 200:
-                raise HomeAssistantError(
-                    "GeoIP database download returned HTTP "
-                    f"{fallback_response.status}."
+                raise HTTPError(
+                    url,
+                    fallback_response.status,
+                    fallback_response.reason,
+                    fallback_response.headers,
+                    None,
                 )
-            yield fallback_response
-            return
+        except HTTPError:
+            if fallback_response is not None:
+                fallback_response.close()
+            if tls_socket is not None:
+                tls_socket.close()
+            raise
         except (OSError, HomeAssistantError) as err:
             last_error = err
             if fallback_response is not None:
                 fallback_response.close()
             elif tls_socket is not None:
                 tls_socket.close()
+        else:
+            try:
+                yield fallback_response
+            finally:
+                fallback_response.close()
+                tls_socket.close()
+            return
 
     raise HomeAssistantError(
         f"Could not connect to the GeoIP download host: {last_error}"
@@ -337,12 +353,7 @@ def geoip_update_url(path: Path) -> str | None:
         if month <= installed_month:
             return None
         try:
-            request = UrlRequest(
-                url,
-                method="HEAD",
-                headers={"User-Agent": f"IPBanManager/{integration_version()}"},
-            )
-            with urlopen(request, timeout=DBIP_DOWNLOAD_TIMEOUT):
+            with open_geoip_download_url(url, method="HEAD"):
                 return url
         except HTTPError as err:
             if err.code != 404:
@@ -364,8 +375,8 @@ async def _async_periodic_geoip_updates(hass: HomeAssistant) -> None:
     while True:
         try:
             await async_check_geoip_update(hass)
-        except (OSError, HomeAssistantError, ValueError):
-            _LOGGER.debug("Could not check or update the GeoIP database", exc_info=True)
+        except (OSError, HomeAssistantError, ValueError) as err:
+            _LOGGER.warning("Could not check or update the GeoIP database: %s", err)
         await asyncio.sleep(86400)
 
 
