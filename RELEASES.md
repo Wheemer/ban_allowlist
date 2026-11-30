@@ -4,6 +4,7 @@ This page is the quick release map. Click any version for the full notes in [CHA
 
 | Release | Highlights |
 | --- | --- |
+| [v1.11.5](CHANGELOG.md#v1115) | Safer access-policy changes, amber warnings when reducing protection, and more reliable settings saves and GeoIP update checks. |
 | [v1.11.4](CHANGELOG.md#v1114) | Migrates live settings into Home Assistant's internal storage and adds an automation action for Public Region Lock. |
 | [v1.11.3](CHANGELOG.md#v1113) | Persistent live settings across reinstalls, with a notice for restored restrictions. |
 | [v1.11.2](CHANGELOG.md#v1112) | Stops NGINX Proxy Manager add-on discovery from using the deprecated Supervisor token API. |
