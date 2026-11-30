@@ -278,7 +278,7 @@ class IPBanManagerPanel extends HTMLElement {
       }
       this._showToast(
         this._successMessage(action, previousData, this._data, extra),
-        "success"
+        this._successToastType(action, previousData, this._data)
       );
       ok = true;
     } catch (err) {
@@ -649,6 +649,25 @@ class IPBanManagerPanel extends HTMLElement {
     });
   }
 
+  _successToastType(action, before, after) {
+    const oldOptions = before?.settings;
+    const newOptions = after?.settings;
+    const oldProxy = before?.nginx_proxy_manager;
+    const newProxy = after?.nginx_proxy_manager;
+    const turnedOff = (oldValue, newValue) => oldValue === true && newValue === false;
+    if (action === "npm_disconnect") {
+      return turnedOff(oldProxy?.enabled, newProxy?.enabled) ? "warning" : "success";
+    }
+    if (action !== "set_options") return "success";
+    const policyTurnedOff = ["public_region_enabled", "default_deny_enabled", "auto_ban_enabled"]
+      .some(key => turnedOff(oldOptions?.[key], newOptions?.[key]));
+    const autoBanThresholdDisabled = oldOptions?.auto_ban_enabled === true &&
+      oldOptions.login_attempts_threshold > 0 && newOptions?.login_attempts_threshold === 0;
+    const proxyScopeReduced = oldProxy?.enabled === true &&
+      (newProxy?.enabled === false || turnedOff(oldProxy.protect_all_domains, newProxy?.protect_all_domains));
+    return policyTurnedOff || autoBanThresholdDisabled || proxyScopeReduced ? "warning" : "success";
+  }
+
   _showToast(message, type = "success", autoHide = true) {
     if (type === "success" && this._toastType === "error" && this._numericErrors?.size) return;
     this._toast = message || "";
@@ -656,7 +675,7 @@ class IPBanManagerPanel extends HTMLElement {
     this._renderToast();
     if (autoHide) {
       const duration =
-        type === "error" ? TOAST_ERROR_DURATION_MS : TOAST_SUCCESS_DURATION_MS;
+        type === "success" ? TOAST_SUCCESS_DURATION_MS : TOAST_ERROR_DURATION_MS;
       this._storeToast(duration);
       this._scheduleToastClear(duration);
     } else {
@@ -706,7 +725,7 @@ class IPBanManagerPanel extends HTMLElement {
         return;
       }
       this._toast = String(stored.message);
-      this._toastType = stored.type === "error" ? "error" : "success";
+      this._toastType = ["warning", "error"].includes(stored.type) ? stored.type : "success";
       this._renderToast();
       this._scheduleToastClear(remaining);
     } catch (_) {
@@ -1375,6 +1394,14 @@ class IPBanManagerPanel extends HTMLElement {
           background: var(--success-color, #43a047);
           box-shadow: 0 0 0 4px color-mix(in srgb, var(--success-color, #43a047) 18%, transparent);
         }
+        .toast.warning {
+          border-color: var(--warning-color, #f9a825);
+          background: color-mix(in srgb, var(--warning-color, #f9a825) 24%, var(--card-background-color));
+        }
+        .toast.warning::before {
+          background: var(--warning-color, #f9a825);
+          box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning-color, #f9a825) 20%, transparent);
+        }
         .toast.error {
           border-color: color-mix(in srgb, var(--error-color) 70%, var(--divider-color));
           border-left-color: var(--error-color);
@@ -1938,7 +1965,7 @@ class IPBanManagerPanel extends HTMLElement {
       toast.removeAttribute("aria-live");
       return;
     }
-    toast.className = `toast ${this._toastType === "error" ? "error" : "success"}`;
+    toast.className = `toast ${this._toastType || "success"}`;
     toast.setAttribute("role", this._toastType === "error" ? "alert" : "status");
     toast.setAttribute("aria-atomic", "true");
     toast.setAttribute(

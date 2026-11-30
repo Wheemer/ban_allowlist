@@ -16,7 +16,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_BANNED_IPS, CONF_LEGACY_ENTRY_ID, DOMAIN, LEGACY_DOMAIN
@@ -85,26 +84,9 @@ async def _async_clear_legacy_statistics_unit(
     hass: HomeAssistant, statistic_id: str
 ) -> None:
     """Normalize the empty unit used by older count sensors."""
-    try:
-        from homeassistant.components.recorder.statistics import (
-            async_update_statistics_metadata,
-        )
-    except ImportError:
-        # Home Assistant 2024.6 predates the async convenience wrapper.
-        from homeassistant.components.recorder import get_instance
-        from homeassistant.components.recorder.statistics import (
-            update_statistics_metadata,
-        )
-
-        instance = get_instance(hass)
-        await instance.async_add_executor_job(
-            update_statistics_metadata,
-            instance,
-            statistic_id,
-            UNDEFINED,
-            None,
-        )
-        return
+    from homeassistant.components.recorder.statistics import (
+        async_update_statistics_metadata,
+    )
 
     async_update_statistics_metadata(
         hass,
