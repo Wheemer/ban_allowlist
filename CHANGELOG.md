@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.11.5
+
+### 🛡️ Access protection
+
+- Prevent panel changes to Public Region Lock from locking out the administrator making the change.
+- Restore local access rules if proxy cleanup fails. Keep NGINX Proxy Manager authorization fail-closed when overloaded.
+- Show amber warnings when turning off Public Region Lock, default-deny access, or automatic bans, or when disabling or narrowing NGINX Proxy Manager protection.
+
+### 💾 Settings
+
+- Confirm settings saves and restores only after the settings are written to disk.
+
+### 🛠️ Compatibility
+
+- Make DB-IP update checks use the same DNS fallback as downloads, and remove a deprecated Home Assistant recorder import.
+
 ## v1.11.4
 
 ### 💾 Live settings
