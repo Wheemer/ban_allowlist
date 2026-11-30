@@ -10,7 +10,7 @@ from pathlib import Path
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 
 from .const import CONF_LEGACY_ENTRY_ID, DOMAIN
 from .file_store import atomic_write_text
@@ -95,28 +95,53 @@ async def async_save_settings(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Atomically persist settled runtime settings to the live file."""
     lock = hass.data.setdefault("ip_ban_manager_configuration_lock", asyncio.Lock())
     async with lock:
-        if hass.http.app.get(KEY_CONFIG_ENTRY) is not entry:
-            return
-        payload = {
-            "domain": DOMAIN,
-            "format_version": 1,
-            "data": {
-                key: value
-                for key, value in entry.data.items()
-                if key not in {REINSTALLED_FROM_DISK, CONF_LEGACY_ENTRY_ID}
-            },
-            "options": dict(entry.options),
-        }
         try:
-            content = json.dumps(payload, indent=2, sort_keys=True)
-            if hass.data.get(_LAST_SAVED_SETTINGS) == (entry.entry_id, content):
-                return
-            await hass.async_add_executor_job(
-                atomic_write_text, str(settings_path(hass)), content
-            )
-            hass.data[_LAST_SAVED_SETTINGS] = (entry.entry_id, content)
-        except (OSError, TypeError, ValueError):
+            await async_commit_settings(hass, entry)
+        except HomeAssistantError:
             _LOGGER.exception("Could not write IP Ban Manager live settings")
+
+
+async def async_commit_settings(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Commit settings while the caller holds the configuration lock."""
+    if hass.http.app.get(KEY_CONFIG_ENTRY) is not entry:
+        return
+    payload = {
+        "domain": DOMAIN,
+        "format_version": 1,
+        "data": {
+            key: value
+            for key, value in entry.data.items()
+            if key not in {REINSTALLED_FROM_DISK, CONF_LEGACY_ENTRY_ID}
+        },
+        "options": dict(entry.options),
+    }
+    try:
+        content = json.dumps(payload, indent=2, sort_keys=True)
+        if hass.data.get(_LAST_SAVED_SETTINGS) == (entry.entry_id, content):
+            return
+        pending = hass.async_add_executor_job(
+            atomic_write_text, str(settings_path(hass)), content
+        )
+        try:
+            await asyncio.shield(pending)
+        except asyncio.CancelledError:
+            await pending
+            hass.data[_LAST_SAVED_SETTINGS] = (entry.entry_id, content)
+            raise
+        hass.data[_LAST_SAVED_SETTINGS] = (entry.entry_id, content)
+    except (OSError, TypeError, ValueError) as err:
+        raise HomeAssistantError(
+            "Could not save IP Ban Manager settings to disk."
+        ) from err
+
+
+async def async_require_saved_settings(hass: HomeAssistant) -> None:
+    """Wait for the live file before reporting a successful management action."""
+    lock = hass.data.setdefault("ip_ban_manager_configuration_lock", asyncio.Lock())
+    async with lock:
+        entry = hass.http.app.get(KEY_CONFIG_ENTRY)
+        if entry is not None:
+            await async_commit_settings(hass, entry)
 
 
 async def async_flush_settings(hass: HomeAssistant, entry: ConfigEntry) -> None:

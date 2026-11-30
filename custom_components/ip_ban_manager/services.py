@@ -33,6 +33,7 @@ from .const import (
     SOURCE_SERVICE,
 )
 from .geoip import async_download_geoip_database
+from .live_settings import async_require_saved_settings
 from .network_policy import (
     async_add_allowlist_network,
     async_add_blocked_network,
@@ -74,6 +75,7 @@ def register_services(hass: HomeAssistant) -> None:  # noqa: D202
         async def run(call: ServiceCall) -> None:
             async with runtime_operation(hass):
                 await handler(call)
+                await async_require_saved_settings(hass)
 
         return run
 

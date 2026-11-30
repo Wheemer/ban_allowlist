@@ -753,5 +753,8 @@ async def _async_apply_config_backup_payload(
         close_geoip_reader(hass)
     await async_register_panel(hass, sidebar_enabled=sidebar_panel_enabled)
     if imported_bans is not None:
+        from .live_settings import async_commit_settings
+
+        await async_commit_settings(hass, updated_entry)
         await async_restore_exact_bans(hass, imported_bans)
     schedule_npm_sync(hass, reset_retry=True)

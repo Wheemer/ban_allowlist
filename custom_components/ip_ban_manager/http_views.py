@@ -34,6 +34,7 @@ from .const import (
 from .entry_helpers import update_entry_options
 from .geoip import async_download_geoip_database, async_warm_geoip_for_ip
 from .health import async_update_health_issue
+from .live_settings import async_require_saved_settings
 from .metrics import metric_increment
 from .network_policy import (
     async_add_allowlist_network,
@@ -274,7 +275,9 @@ async def async_handle_npm_region_authorize_get(
     while client_misses and now - client_misses[0] > _NPM_REGION_AUTH_MISS_WINDOW:
         client_misses.popleft()
     if len(client_misses) >= _NPM_REGION_AUTH_MAX_CACHE_MISSES:
-        return Response(status=429, headers={"Retry-After": "1"})
+        # NGINX auth_request accepts a denial, but treats 429 as a proxy error.
+        metric_increment(hass, "npm_region_auth_throttled")
+        return Response(status=403)
     client_misses.append(now)
 
     if (
@@ -285,7 +288,8 @@ async def async_handle_npm_region_authorize_get(
         and not _is_allowed(client_ip, lookup.internal_bypass_networks)
         and not await async_warm_geoip_for_ip(hass, client_ip)
     ):
-        return Response(status=429, headers={"Retry-After": "1"})
+        metric_increment(hass, "npm_region_auth_throttled")
+        return Response(status=403)
     blocked = client_ip in lookup
     if len(cache) >= _NPM_REGION_AUTH_CACHE_MAX_ENTRIES:
         expired = [
@@ -304,7 +308,12 @@ async def async_handle_npm_region_authorize_get(
 
 
 async def _async_manage_public_region(
-    hass: HomeAssistant, action: str, value: str, data: dict[str, object]
+    hass: HomeAssistant,
+    action: str,
+    value: str,
+    data: dict[str, object],
+    *,
+    client_address: str | None = None,
 ) -> None:
     """Read and update region rules within one configuration transaction."""
     from .configuration_transaction import configuration_transaction
@@ -362,7 +371,9 @@ async def _async_manage_public_region(
                 thresholds.pop(key)
             thresholds[region] = threshold
         await _async_panel_set_options(
-            hass, {**region_options, "confirmed": data.get("confirmed")}
+            hass,
+            {**region_options, "confirmed": data.get("confirmed")},
+            client_address=client_address,
         )
 
 
@@ -416,9 +427,19 @@ async def async_handle_manage_post(
         elif action == "remove_blocked_network":
             await async_remove_blocked_network(hass, value, SOURCE_PANEL)
         elif action == "set_options":
-            await async_panel_set_options(hass, data.get("options", {}))
+            await async_panel_set_options(
+                hass,
+                data.get("options", {}),
+                client_address=getattr(request, "remote", None),
+            )
         elif action in {"set_public_region", "remove_public_region"}:
-            await _async_manage_public_region(hass, action, value, data)
+            await _async_manage_public_region(
+                hass,
+                action,
+                value,
+                data,
+                client_address=getattr(request, "remote", None),
+            )
         elif action == "update_geoip":
             await async_download_geoip_database(hass)
             record_geoip_updated(hass, SOURCE_PANEL)
@@ -469,6 +490,7 @@ async def async_handle_manage_post(
                 {"ok": False, "error": "Unknown action."},
                 status_code=400,
             )
+        await async_require_saved_settings(hass)
     except (HomeAssistantError, ValueError) as err:
         metric_increment(hass, "panel_api_errors")
         return view.json({"ok": False, "error": str(err)}, status_code=400)

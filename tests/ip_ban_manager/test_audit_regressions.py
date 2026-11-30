@@ -386,11 +386,18 @@ async def test_geoip_close_waits_for_worker_lookup(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("original_enabled", [False, True])
+@pytest.mark.parametrize("cleanup_fails", [False, True])
 async def test_failed_configuration_apply_restores_options(
-    monkeypatch, original_enabled
+    monkeypatch, original_enabled, cleanup_fails
 ):
     """A later apply error must restore the original persisted and live settings."""
-    from custom_components.ip_ban_manager import entry_helpers, network_policy
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ip_ban_manager import (
+        entry_helpers,
+        live_settings,
+        network_policy,
+    )
     from custom_components.ip_ban_manager.configuration_transaction import (
         configuration_transaction,
     )
@@ -418,11 +425,15 @@ async def test_failed_configuration_apply_restores_options(
     monkeypatch.setattr(
         npm, "entry_npm_config", lambda entry: entry.options.get("npm", {})
     )
-    disable = AsyncMock()
+    monkeypatch.setattr(live_settings, "async_commit_settings", AsyncMock())
+    disable = AsyncMock(
+        side_effect=HomeAssistantError("proxy unavailable") if cleanup_fails else None
+    )
     sync = AsyncMock()
     monkeypatch.setattr(npm, "async_disable_npm", disable)
     monkeypatch.setattr(npm, "async_sync_npm", sync)
-    with pytest.raises(OSError, match="disk full"):
+    expected = HomeAssistantError if cleanup_fails and not original_enabled else OSError
+    with pytest.raises(expected, match="disk full"):
         async with configuration_transaction(hass):
             entry.options = {"changed": True, "npm": {"enabled": not original_enabled}}
             raise OSError("disk full")
