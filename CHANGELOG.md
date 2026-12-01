@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.11.6
+
+### 🛠️ Maintenance
+
+- Enable all HACS validation checks in preparation for default catalog submission.
+
 ## v1.11.5
 
 ### 🛡️ Access protection
