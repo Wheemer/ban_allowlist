@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.11.6
+
+### 🛠️ Maintenance
+
+- Enable all HACS validation checks in preparation for default catalog submission.
+- Update uv to 0.13.10, CodeQL actions to 4.39.5, and the Renovate action to 46.3.15.
+
 ## v1.11.5
 
 ### 🛡️ Access protection
