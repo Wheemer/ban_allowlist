@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Aniu amb compte: les IP de confiança es poden bloquejar.",
       "default_deny_enabled": "Bloqueja tot el que quedi fora de les IP permeses",
       "default_deny_enabled_hint": "Aniu amb compte: només les IP permeses poden connectar-se.",
+      "nabu_casa_default_deny_exception": "Permet l'accés remot de Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Cal un certificat de client verificat. Permet arribar a l'inici de sessió sense una IP permesa. L'autenticació i els altres bloquejos continuen actius.",
       "callback_route_protection_enabled": "Protegiu les devolució de trucades d'integració",
       "callback_route_protection_enabled_hint": "Permet que les devolucions de trucada web de Home Assistant superin les regles de bloqueig gestionades.",
       "allowed_region_title": "Límit d'accés GeoIP",

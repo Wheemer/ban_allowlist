@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "注意: 信頼済み IP もブロックできます。",
     "default_deny_enabled": "許可 IP 以外をすべてブロック",
     "default_deny_enabled_hint": "注意: 許可 IP のみ接続できます。",
+    "nabu_casa_default_deny_exception": "Nabu Casa のリモートアクセスを許可 (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "検証済みのクライアント証明書が必要です。 許可済み IP がなくてもログイン画面にアクセスできます。認証とその他のブロックは引き続き適用されます。",
     "activity_history_hours": "履歴の保持期間（時間）",
     "activity_history_hours_hint": "1～168時間、最大1,000件。期間を短くすると古い履歴が削除されます。"
   },

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.11.7-1
+
+### 🔐 Remote access
+
+- Add an opt-in exception to the IP allowlist requirement for Home Assistant Link connections with a verified client certificate. Requires Home Assistant 2026.12 or later; normal sign-in and other blocking rules still apply.
+
+### 🛠️ Maintenance
+
+- Remove redundant copies of the integration icon.
+- Update uv to 0.13.13 and the setup-uv GitHub Action to 10.4.2.
+
 ## v1.11.6
 
 ### 🛠️ Maintenance

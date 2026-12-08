@@ -4,6 +4,7 @@ This page is the quick release map. Click any version for the full notes in [CHA
 
 | Release | Highlights |
 | --- | --- |
+| [v1.11.7-1](CHANGELOG.md#v1117-1) | Pre-release: optional certificate-verified Home Assistant Link access with default deny enabled. |
 | [v1.11.6](CHANGELOG.md#v1116) | Enables full HACS validation for default catalog submission. |
 | [v1.11.5](CHANGELOG.md#v1115) | Safer access-policy changes, amber warnings when reducing protection, and more reliable settings saves and GeoIP update checks. |
 | [v1.11.4](CHANGELOG.md#v1114) | Migrates live settings into Home Assistant's internal storage and adds an automation action for Public Region Lock. |

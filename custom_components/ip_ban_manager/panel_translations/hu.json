@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Legyen óvatos: megbízható IP-k is blokkolhatók.",
     "default_deny_enabled": "Minden blokkolt az engedélyezett IP-ken kívül",
     "default_deny_enabled_hint": "Legyen óvatos: csak engedélyezett IP-k csatlakozhatnak.",
+    "nabu_casa_default_deny_exception": "Távoli hozzáférés engedélyezése a Nabu Casán keresztül (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Ellenőrzött ügyféltanúsítvány szükséges. Engedélyezett IP-cím nélkül is elérhető a bejelentkezés. A hitelesítés és a többi tiltás érvényben marad.",
     "activity_history_hours": "Előzmények megőrzése (óra)",
     "activity_history_hours_hint": "1-168 óra; legfeljebb 1000 esemény. A rövidítés törli a régebbi bejegyzéseket."
   },

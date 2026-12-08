@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Vær forsiktig: pålitelige IP-er kan blokkeres.",
     "default_deny_enabled": "Blokker alt utenfor tillatte IP-er",
     "default_deny_enabled_hint": "Vær forsiktig: bare tillatte IP-er kan koble til.",
+    "nabu_casa_default_deny_exception": "Tillat fjerntilgang via Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Krever et verifisert klientsertifikat. Gir tilgang til innlogging uten en tillatt IP. Autentisering og andre blokkeringer gjelder fortsatt.",
     "activity_history_hours": "Historikkoppbevaring (timer)",
     "activity_history_hours_hint": "1-168 timer; opptil 1 000 hendelser. Kortere tid sletter eldre oppføringer."
   },

@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Dikkatli olun: güvenilir IP'ler engellenebilir.",
     "default_deny_enabled": "İzin verilen IP dışındaki her şeyi engelle",
     "default_deny_enabled_hint": "Dikkatli olun: yalnızca izin verilen IP'ler bağlanabilir.",
+    "nabu_casa_default_deny_exception": "Nabu Casa üzerinden uzaktan erişime izin ver (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Doğrulanmış bir istemci sertifikası gerektirir. İzin verilen bir IP olmadan giriş ekranına erişilebilir. Kimlik doğrulama ve diğer engellemeler geçerliliğini korur.",
     "activity_history_hours": "Geçmiş saklama süresi (saat)",
     "activity_history_hours_hint": "1-168 saat; en fazla 1.000 olay. Süreyi kısaltmak eski kayıtları siler."
   },

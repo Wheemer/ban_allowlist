@@ -133,6 +133,16 @@ local access paths plus relevant internal container/Supervisor addresses. Those
 entries are shown in **Allowed IPs** so they are visible, editable, and backed up
 with the rest of the integration settings.
 
+When **Block everything outside Allowed IPs** is enabled, **Allow Nabu Casa
+remote access (mTLS)** can exempt verified Home Assistant Link connections
+from that allowlist requirement. It is off by default and requires Home
+Assistant 2026.12 or later with **Require client certificates for remote access**
+configured in the HTTP settings. Only connections that present a client
+certificate verified by the Link TLS server qualify. Home Assistant still
+requires authentication, and exact bans, blocked networks, and Public Region
+Lock remain in effect. Direct and NGINX Proxy Manager connections are not exempt.
+Test your client certificate from outside your network before relying on it.
+
 ### Blocked IPs
 
 Blocked IPs are exact Home Assistant bans. They stay in Home Assistant's native live ban manager and `ip_bans.yaml`.

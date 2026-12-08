@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "請謹慎：受信任的 IP 也可能被封鎖。",
     "default_deny_enabled": "封鎖“允許的 IP”之外的所有訪問",
     "default_deny_enabled_hint": "請謹慎：僅允許的 IP 可以連接。",
+    "nabu_casa_default_deny_exception": "允許透過 Nabu Casa 遠端存取 (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "需要經過驗證的用戶端憑證。 無須將 IP 加入允許清單即可開啟登入頁面。身分驗證與其他封鎖規則仍然有效。",
     "activity_history_hours": "歷史記錄保留時間（小時）",
     "activity_history_hours_hint": "1-168小時，最多1,000筆事件。縮短時間將刪除較早的記錄。"
   },

@@ -804,6 +804,7 @@ class IPBanManagerPanel extends HTMLElement {
       allowlisted_login_notifications_enabled: "settings.allowlisted_login_notifications_enabled",
       allowlisted_logins_can_ban: "settings.allowlisted_logins_can_ban",
       default_deny_enabled: "settings.default_deny_enabled",
+      nabu_casa_default_deny_exception: "settings.nabu_casa_default_deny_exception",
       geoip_enabled: "settings.geoip_enabled",
       geoip_auto_update: "geoip.auto_update",
       sidebar_panel_enabled: "settings.sidebar_panel_enabled",
@@ -2251,6 +2252,7 @@ class IPBanManagerPanel extends HTMLElement {
           <div class="options">
             ${this._checkbox("allowlisted_logins_can_ban", this._t("settings.allowlisted_logins_can_ban"), this._t("settings.allowlisted_logins_can_ban_hint"), settings.allowlisted_logins_can_ban, true)}
             ${this._checkbox("default_deny_enabled", this._t("settings.default_deny_enabled"), this._t("settings.default_deny_enabled_hint"), settings.default_deny_enabled, true)}
+            ${settings.default_deny_enabled && settings.nabu_casa_mtls_supported ? this._checkbox("nabu_casa_default_deny_exception", this._t("settings.nabu_casa_default_deny_exception"), this._t("settings.nabu_casa_default_deny_exception_hint"), settings.nabu_casa_default_deny_exception, true) : ""}
           </div>
         </div>
       </section>

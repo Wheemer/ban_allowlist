@@ -39,6 +39,7 @@ from .const import (
     CONF_BLOCKED_NETWORKS,
     CONF_IP_ADDRESSES,
     CONF_IPV6_LOCAL_DEFAULTS_MIGRATED,
+    CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
     DOMAIN,
     SOURCE_DETECTED,
     SOURCE_PANEL,
@@ -321,6 +322,9 @@ def apply_blocked_networks(hass: HomeAssistant, entry: ConfigEntry) -> None:
         lookup.blocked_networks = blocked_networks
         lookup.allowlist = allowlist
         lookup.default_deny_enabled = default_deny_enabled
+        lookup.nabu_casa_default_deny_exception = (
+            entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True
+        )
         lookup.internal_bypass_networks = hass.http.app.get(
             KEY_INTERNAL_BYPASS_NETWORKS, _supervisor_internal_networks()
         )
@@ -344,6 +348,9 @@ def apply_blocked_networks(hass: HomeAssistant, entry: ConfigEntry) -> None:
         entry_callback_route_protection_enabled(entry),
         callback_path_is_protected,
         blocked_request_observer,
+        nabu_casa_default_deny_exception=(
+            entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True
+        ),
     )
 
 

@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Будьте осторожны: доверенные IP можно блокировать.",
       "default_deny_enabled": "Блокировать всё вне разрешённых IP",
       "default_deny_enabled_hint": "Будьте осторожны: подключаться могут только разрешённые IP.",
+      "nabu_casa_default_deny_exception": "Разрешить удалённый доступ через Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Требуется проверенный клиентский сертификат. Страница входа доступна без разрешённого IP. Аутентификация и другие блокировки по-прежнему действуют.",
       "callback_route_protection_enabled": "Защита обратных вызовов интеграции",
       "callback_route_protection_enabled_hint": "Пусть обратные вызовы веб-перехватчика Home Assistant проходят правила управляемой блокировки.",
       "allowed_region_title": "Ограничение доступа GeoIP",

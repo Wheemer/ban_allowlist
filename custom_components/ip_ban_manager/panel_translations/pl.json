@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Ostrożnie: zaufane IP mogą być blokowane.",
     "default_deny_enabled": "Blokuj wszystko poza dozwolonymi IP",
     "default_deny_enabled_hint": "Ostrożnie: tylko dozwolone IP mogą się łączyć.",
+    "nabu_casa_default_deny_exception": "Zezwalaj na zdalny dostęp przez Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Wymaga zweryfikowanego certyfikatu klienta. Umożliwia dostęp do logowania bez dozwolonego adresu IP. Uwierzytelnianie i inne blokady nadal obowiązują.",
     "activity_history_hours": "Przechowywanie historii (godziny)",
     "activity_history_hours_hint": "1-168 godzin; maksymalnie 1000 zdarzeń. Skrócenie usuwa starsze wpisy."
   },

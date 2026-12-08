@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Vorsicht: vertrauenswürdige IPs können blockiert werden.",
     "default_deny_enabled": "Alles außerhalb erlaubter IPs blockieren",
     "default_deny_enabled_hint": "Vorsicht: nur erlaubte IPs können verbinden.",
+    "nabu_casa_default_deny_exception": "Nabu-Casa-Fernzugriff erlauben (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Erfordert ein verifiziertes Clientzertifikat. Erlaubt den Zugriff auf die Anmeldung ohne freigegebene IP. Anmeldung und andere Sperren bleiben aktiv.",
     "activity_history_hours": "Verlauf aufbewahren (Stunden)",
     "activity_history_hours_hint": "1-168 Stunden; bis zu 1.000 Ereignisse. Eine Verkürzung löscht ältere Einträge."
   },

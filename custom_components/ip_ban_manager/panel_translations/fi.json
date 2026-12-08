@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Ole varovainen: luotetut IP-osoitteet voidaan estää.",
     "default_deny_enabled": "Estä kaikki sallittujen IP-osoitteiden ulkopuolelta",
     "default_deny_enabled_hint": "Ole varovainen: vain sallitut IP-osoitteet voivat yhdistää.",
+    "nabu_casa_default_deny_exception": "Salli etäkäyttö Nabu Casan kautta (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Vaatii varmennetun asiakasvarmenteen. Sallii kirjautumissivun käytön ilman sallittua IP-osoitetta. Tunnistautuminen ja muut estot ovat edelleen voimassa.",
     "activity_history_hours": "Historian säilytys (tuntia)",
     "activity_history_hours_hint": "1-168 tuntia; enintään 1 000 tapahtumaa. Lyhentäminen poistaa vanhemmat tiedot."
   },

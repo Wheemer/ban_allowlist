@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Be careful: trusted IPs can be blocked.",
     "default_deny_enabled": "Block everything outside Allowed IPs",
     "default_deny_enabled_hint": "Be careful: only Allowed IPs can connect.",
+    "nabu_casa_default_deny_exception": "Allow Nabu Casa remote access (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Requires a verified client certificate. Let Nabu Casa visitors reach sign-in without an allowed IP. Login and other blocking rules still apply.",
     "activity_history_hours": "History retention (hours)",
     "activity_history_hours_hint": "1-168 hours; up to 1,000 events. Shortening this deletes older history."
   },

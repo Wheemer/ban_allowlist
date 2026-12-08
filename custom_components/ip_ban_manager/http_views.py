@@ -290,7 +290,7 @@ async def async_handle_npm_region_authorize_get(
     ):
         metric_increment(hass, "npm_region_auth_throttled")
         return Response(status=403)
-    blocked = client_ip in lookup
+    blocked = lookup.is_blocked(client_ip, allow_nabu_casa_exception=False)
     if len(cache) >= _NPM_REGION_AUTH_CACHE_MAX_ENTRIES:
         expired = [
             address

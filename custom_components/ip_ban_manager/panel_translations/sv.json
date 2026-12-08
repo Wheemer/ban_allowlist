@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Var försiktig: betrodda IP kan blockeras.",
     "default_deny_enabled": "Blockera allt utanför tillåtna IP",
     "default_deny_enabled_hint": "Var försiktig: endast tillåtna IP kan ansluta.",
+    "nabu_casa_default_deny_exception": "Tillåt fjärråtkomst via Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Kräver ett verifierat klientcertifikat. Gör inloggningssidan tillgänglig utan en tillåten IP-adress. Autentisering och övriga blockeringar gäller fortfarande.",
     "activity_history_hours": "Historiklagring (timmar)",
     "activity_history_hours_hint": "1-168 timmar; högst 1 000 händelser. En kortare tid raderar äldre poster."
   },

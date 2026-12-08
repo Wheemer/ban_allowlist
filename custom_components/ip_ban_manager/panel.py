@@ -40,6 +40,7 @@ from .const import (
     CONF_GEOIP_ENABLED,
     CONF_IP_ADDRESSES,
     CONF_LOGIN_ATTEMPTS_THRESHOLD,
+    CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
     CONF_REGIONAL_LOGIN_THRESHOLDS,
     CONF_SIDEBAR_PANEL_ENABLED,
     CONF_SILENCED_ALLOWLISTED_LOGIN_IPS,
@@ -281,6 +282,13 @@ async def async_panel_payload(
             ),
             CONF_ALLOWLISTED_LOGINS_CAN_BAN: entry_allowlisted_logins_can_ban(entry),
             CONF_DEFAULT_DENY_ENABLED: entry_default_deny_enabled(entry),
+            "nabu_casa_mtls_supported": hasattr(
+                type(hass.http), "remote_ssl_peer_certificate"
+            ),
+            CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: entry.options.get(
+                CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION
+            )
+            is True,
             CONF_ALLOWED_REGION_MODE: entry_allowed_region_mode(entry),
             CONF_ALLOWED_REGION_COUNTRY: entry_allowed_region_country(entry),
             CONF_ALLOWED_REGION_SUBDIVISION: entry_allowed_region_subdivision(entry),
@@ -388,6 +396,10 @@ async def _async_panel_set_options(
         ),
         CONF_ALLOWLISTED_LOGINS_CAN_BAN: entry_allowlisted_logins_can_ban(entry),
         CONF_DEFAULT_DENY_ENABLED: entry_default_deny_enabled(entry),
+        CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: entry.options.get(
+            CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION
+        )
+        is True,
         CONF_ALLOWED_REGION_MODE: entry_allowed_region_mode(entry),
         CONF_ALLOWED_REGION_COUNTRY: entry_allowed_region_country(entry),
         CONF_ALLOWED_REGION_SUBDIVISION: entry_allowed_region_subdivision(entry),
@@ -405,6 +417,7 @@ async def _async_panel_set_options(
         CONF_ALLOWLISTED_LOGIN_NOTIFICATIONS_ENABLED,
         CONF_ALLOWLISTED_LOGINS_CAN_BAN,
         CONF_DEFAULT_DENY_ENABLED,
+        CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
         CONF_GEOIP_ENABLED,
         CONF_GEOIP_AUTO_UPDATE,
         CONF_SIDEBAR_PANEL_ENABLED,

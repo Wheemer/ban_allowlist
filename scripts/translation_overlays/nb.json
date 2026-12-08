@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Vær forsiktig: pålitelige IP-er kan blokkeres.",
       "default_deny_enabled": "Blokker alt utenfor tillatte IP-er",
       "default_deny_enabled_hint": "Vær forsiktig: bare tillatte IP-er kan koble til.",
+      "nabu_casa_default_deny_exception": "Tillat fjerntilgang via Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Krever et verifisert klientsertifikat. Gir tilgang til innlogging uten en tillatt IP. Autentisering og andre blokkeringer gjelder fortsatt.",
       "callback_route_protection_enabled": "Beskytt integrasjonstilbakekallinger",
       "callback_route_protection_enabled_hint": "La Home Assistant webhook-tilbakeringing passere administrerte blokkeringsregler.",
       "allowed_region_title": "GeoIP tilgangsgrense",
