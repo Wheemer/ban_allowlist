@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Vorsicht: vertrauenswürdige IPs können blockiert werden.",
       "default_deny_enabled": "Alles außerhalb erlaubter IPs blockieren",
       "default_deny_enabled_hint": "Vorsicht: nur erlaubte IPs können verbinden.",
+      "nabu_casa_default_deny_exception": "Nabu-Casa-Fernzugriff erlauben (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Erfordert ein verifiziertes Clientzertifikat. Erlaubt den Zugriff auf die Anmeldung ohne freigegebene IP. Anmeldung und andere Sperren bleiben aktiv.",
       "callback_route_protection_enabled": "Schützen Sie Integrationsrückrufe",
       "callback_route_protection_enabled_hint": "Lassen Sie Home Assistant-Webhook-Rückrufe verwaltete Blockierungsregeln passieren.",
       "allowed_region_title": "GeoIP Zugriffslimit",

@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Vær forsigtig: pålidelige IP'er kan blokeres.",
     "default_deny_enabled": "Bloker alt uden for tilladte IP'er",
     "default_deny_enabled_hint": "Vær forsigtig: kun tilladte IP'er kan oprette forbindelse.",
+    "nabu_casa_default_deny_exception": "Tillad fjernadgang via Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Kræver et verificeret klientcertifikat. Giv adgang til login uden en tilladt IP. Godkendelse og øvrige blokeringer gælder stadig.",
     "activity_history_hours": "Historikopbevaring (timer)",
     "activity_history_hours_hint": "1-168 timer; højst 1.000 hændelser. En kortere periode sletter ældre poster."
   },

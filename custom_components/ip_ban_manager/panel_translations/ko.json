@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "주의: 신뢰 IP도 차단될 수 있습니다.",
     "default_deny_enabled": "허용 IP 외 모든 접속 차단",
     "default_deny_enabled_hint": "주의: 허용 IP만 연결할 수 있습니다.",
+    "nabu_casa_default_deny_exception": "Nabu Casa 원격 접속 허용 (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "검증된 클라이언트 인증서가 필요합니다. 허용된 IP가 없어도 로그인 화면에 접속할 수 있습니다. 인증과 다른 차단 규칙은 계속 적용됩니다.",
     "activity_history_hours": "기록 보관 기간(시간)",
     "activity_history_hours_hint": "1~168시간, 최대 1,000개 이벤트. 기간을 줄이면 오래된 기록이 삭제됩니다."
   },

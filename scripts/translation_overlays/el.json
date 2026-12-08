@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Προσοχή: οι αξιόπιστες IP μπορούν να αποκλειστούν.",
       "default_deny_enabled": "Αποκλεισμός όλων εκτός επιτρεπόμενων IP",
       "default_deny_enabled_hint": "Προσοχή: μόνο επιτρεπόμενες IP μπορούν να συνδεθούν.",
+      "nabu_casa_default_deny_exception": "Να επιτρέπεται η απομακρυσμένη πρόσβαση μέσω Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Απαιτείται επαληθευμένο πιστοποιητικό πελάτη. Επιτρέπει την πρόσβαση στη σύνδεση χωρίς εγκεκριμένη IP. Ο έλεγχος ταυτότητας και οι άλλοι αποκλεισμοί παραμένουν ενεργοί.",
       "callback_route_protection_enabled": "Προστατέψτε τις επανακλήσεις ενοποίησης",
       "callback_route_protection_enabled_hint": "Αφήστε τις επιστροφές κλήσης ιστού Home Assistant να περάσουν κανόνες διαχειριζόμενου αποκλεισμού.",
       "allowed_region_title": "Όριο πρόσβασης GeoIP",

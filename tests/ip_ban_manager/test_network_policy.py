@@ -5,8 +5,11 @@
 # flake8: noqa
 # ruff: noqa: F403,F405
 
+from ssl import CERT_NONE, CERT_OPTIONAL, CERT_REQUIRED, SSLObject
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+from hass_nabucasa.remote import is_cloud_request
 from homeassistant.helpers.http import current_request
 
 from custom_components.ip_ban_manager.ban_lookup import protected_callback_path
@@ -231,6 +234,35 @@ async def test_default_deny_blocks_everything_outside_allowlist(
     blocked_networks = hass.states.get("sensor.ip_ban_manager_blocked_networks")
     assert blocked_networks is not None
     assert blocked_networks.attributes[ATTR_DEFAULT_DENY_ENABLED] is True
+
+
+@pytest.mark.asyncio
+async def test_nabu_casa_exception_in_home_assistant_ban_middleware(hass):
+    """Only the tunnel request gets past the default-deny middleware."""
+    await setup_ip_ban_manager(hass)
+    lookup = hass.http.app[KEY_BAN_MANAGER].ip_bans_lookup
+    lookup.default_deny_enabled = True
+    lookup.nabu_casa_default_deny_exception = True
+
+    class Request(MockRequestMetadata):
+        app = hass.http.app
+        remote = "203.0.113.9"
+        path = "/"
+        transport = _link_transport(CERT_REQUIRED, b"verified-certificate")
+
+    handler = AsyncMock(return_value=Response(status=401))
+    request = cast(Any, Request())
+    request_token = current_request.set(request)
+    try:
+        with pytest.raises(HTTPForbidden):
+            await http_ban.ban_middleware(request, handler)
+        cloud_token = is_cloud_request.set(True)
+        try:
+            assert (await http_ban.ban_middleware(request, handler)).status == 401
+        finally:
+            is_cloud_request.reset(cloud_token)
+    finally:
+        current_request.reset(request_token)
 
 
 @pytest.mark.asyncio
@@ -586,3 +618,51 @@ async def test_current_status_lists_live_state(
         }
     ]
     assert status[ATTR_FAILED_LOGIN_ATTEMPTS] == {"10.0.0.2": 1}
+
+
+def _link_transport(mode, peer_certificate):
+    tls = Mock(spec=SSLObject)
+    tls.context.verify_mode = mode
+    tls.getpeercert.return_value = peer_certificate
+    return Mock(get_extra_info=Mock(return_value=tls))
+
+
+@pytest.mark.parametrize(
+    ("cloud", "enabled", "mode", "certificate", "other_block", "blocked"),
+    [
+        (False, True, CERT_REQUIRED, b"verified", None, True),
+        (True, False, CERT_REQUIRED, b"verified", None, True),
+        (True, True, CERT_NONE, b"unverified", None, True),
+        (True, True, CERT_OPTIONAL, b"verified", None, True),
+        (True, True, CERT_REQUIRED, None, None, True),
+        (True, True, None, None, None, True),
+        (True, True, CERT_REQUIRED, b"verified", None, False),
+        (True, True, CERT_REQUIRED, b"verified", "network", True),
+        (True, True, CERT_REQUIRED, b"verified", "region", True),
+        (True, True, CERT_REQUIRED, b"verified", "exact", True),
+    ],
+)
+def test_nabu_casa_exception_applies_only_to_default_deny(
+    cloud, enabled, mode, certificate, other_block, blocked
+) -> None:
+    """Tunnel provenance is required and does not bypass other rules."""
+    target = IPv4Address("203.0.113.9")
+    lookup = ipbm.NetworkAwareBanLookup(
+        {target: IpBan(target)} if other_block == "exact" else {},
+        (IPv4Network("203.0.113.0/24"),) if other_block == "network" else (),
+        (),
+        True,
+        geoip_access_allowed=(lambda _: False) if other_block == "region" else None,
+        nabu_casa_default_deny_exception=enabled,
+    )
+    transport = _link_transport(mode, certificate) if mode is not None else None
+    request_token = current_request.set(
+        cast(Any, SimpleNamespace(path="/", transport=transport))
+    )
+    cloud_token = is_cloud_request.set(cloud)
+    try:
+        assert (target in lookup) is blocked
+        assert lookup.is_blocked(target, allow_nabu_casa_exception=False)
+    finally:
+        is_cloud_request.reset(cloud_token)
+        current_request.reset(request_token)

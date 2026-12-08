@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Ai grijă: IP-urile de încredere pot fi blocate.",
     "default_deny_enabled": "Blochează tot ce este în afara IP-urilor permise",
     "default_deny_enabled_hint": "Ai grijă: doar IP-urile permise se pot conecta.",
+    "nabu_casa_default_deny_exception": "Permite accesul de la distanță prin Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Necesită un certificat de client verificat. Permite accesul la autentificare fără un IP autorizat. Autentificarea și celelalte blocări rămân active.",
     "activity_history_hours": "Păstrarea istoricului (ore)",
     "activity_history_hours_hint": "1-168 ore; maximum 1.000 de evenimente. Scurtarea șterge intrările mai vechi."
   },

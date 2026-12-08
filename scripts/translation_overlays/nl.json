@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Let op: vertrouwde IP's kunnen worden geblokkeerd.",
       "default_deny_enabled": "Alles buiten toegestane IP's blokkeren",
       "default_deny_enabled_hint": "Let op: alleen toegestane IP's kunnen verbinden.",
+      "nabu_casa_default_deny_exception": "Externe toegang via Nabu Casa toestaan (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Vereist een geverifieerd clientcertificaat. Maakt het aanmeldscherm bereikbaar zonder toegestaan IP-adres. Aanmelding en andere blokkades blijven van kracht.",
       "callback_route_protection_enabled": "Bescherm integratie-callbacks",
       "callback_route_protection_enabled_hint": "Laat Home Assistant-webhook-callbacks beheerde blokkeerregels passeren.",
       "allowed_region_title": "GeoIP-toegangslimiet",

@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Будьте обережні: довірені IP можна блокувати.",
     "default_deny_enabled": "Блокувати все поза дозволеними IP",
     "default_deny_enabled_hint": "Будьте обережні: підключатися можуть лише дозволені IP.",
+    "nabu_casa_default_deny_exception": "Дозволити віддалений доступ через Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Потрібен перевірений клієнтський сертифікат. Сторінка входу доступна без дозволеної IP-адреси. Автентифікація та інші блокування залишаються чинними.",
     "activity_history_hours": "Зберігання історії (години)",
     "activity_history_hours_hint": "1-168 годин; до 1000 подій. Скорочення терміну видаляє старі записи."
   },

@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Attention : les IP de confiance peuvent être bloquées.",
     "default_deny_enabled": "Bloquer tout sauf les IP autorisées",
     "default_deny_enabled_hint": "Attention : seules les IP autorisées peuvent se connecter.",
+    "nabu_casa_default_deny_exception": "Autoriser l’accès à distance via Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Nécessite un certificat client vérifié. Permet d’accéder à la connexion sans IP autorisée. L’authentification et les autres blocages restent actifs.",
     "activity_history_hours": "Conservation de l’historique (heures)",
     "activity_history_hours_hint": "1-168 heures ; 1 000 événements maximum. Réduire la durée supprime les anciennes entrées."
   },

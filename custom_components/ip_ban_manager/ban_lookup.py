@@ -7,8 +7,10 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
+from ssl import CERT_REQUIRED, SSLError, SSLObject, SSLSocket
 from urllib.parse import urlsplit
 
+from hass_nabucasa.remote import is_cloud_request
 from homeassistant.components.http.ban import IpBan
 from homeassistant.helpers.http import current_request
 
@@ -70,6 +72,8 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
         callback_route_protection_enabled: bool = True,
         callback_path_is_protected: Callable[[str], bool] | None = None,
         blocked_request_observer: BlockedRequestObserver | None = None,
+        *,
+        nabu_casa_default_deny_exception: bool = False,
     ) -> None:
         """Initialize the lookup from Home Assistant's exact IP bans."""
         super().__init__(
@@ -86,6 +90,7 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
         self.blocked_networks = blocked_networks
         self.allowlist = allowlist
         self.default_deny_enabled = default_deny_enabled
+        self.nabu_casa_default_deny_exception = nabu_casa_default_deny_exception
         self.internal_bypass_networks = (
             internal_bypass_networks or _supervisor_internal_networks()
         )
@@ -110,7 +115,13 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
         return True
 
     def __contains__(self, key: object) -> bool:
-        """Return whether an IP is exactly banned or blocked by network."""
+        """Apply the policy for the current Home Assistant request."""
+        return self.is_blocked(key)
+
+    def is_blocked(
+        self, key: object, *, allow_nabu_casa_exception: bool = True
+    ) -> bool:
+        """Evaluate an IP independently of tunnel provenance when requested."""
         if not isinstance(key, (IPv4Address, IPv6Address)):
             return False
 
@@ -141,6 +152,14 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
 
         if _is_blocked(remote_addr, self.blocked_networks):
             return self._blocked(remote_addr, BLOCK_REASON_NETWORK)
+
+        if (
+            allow_nabu_casa_exception
+            and self.nabu_casa_default_deny_exception
+            and self.default_deny_enabled
+            and _current_request_has_verified_link_certificate()
+        ):
+            return False
 
         return (
             self._blocked(remote_addr, BLOCK_REASON_DEFAULT_DENY)
@@ -195,6 +214,24 @@ def _normalize_remote_addr(remote_addr: IPAddress) -> IPAddress:
         return remote_addr.ipv4_mapped
 
     return remote_addr
+
+
+def _current_request_has_verified_link_certificate() -> bool:
+    """Trust only certificates verified by the Link connection's TLS stack."""
+    if not is_cloud_request.get():
+        return False
+    request = current_request.get()
+    if request is None or request.transport is None:
+        return False
+    tls = request.transport.get_extra_info("ssl_object")
+    if not isinstance(tls, (SSLObject, SSLSocket)):
+        return False
+    if tls.context.verify_mode != CERT_REQUIRED:
+        return False
+    try:
+        return bool(tls.getpeercert(binary_form=True))
+    except (SSLError, ValueError):
+        return False
 
 
 def _current_request_is_callback(

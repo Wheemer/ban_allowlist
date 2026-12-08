@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Buďte opatrní: důvěryhodné IP lze blokovat.",
       "default_deny_enabled": "Blokovat vše mimo povolené IP",
       "default_deny_enabled_hint": "Buďte opatrní: mohou se připojit jen povolené IP.",
+      "nabu_casa_default_deny_exception": "Povolit vzdálený přístup přes Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Je vyžadován ověřený klientský certifikát. Povolí přístup k přihlášení bez povolené IP. Ověření a ostatní blokování zůstávají aktivní.",
       "callback_route_protection_enabled": "Chraňte integrační zpětná volání",
       "callback_route_protection_enabled_hint": "Nechte zpětná volání webhooku Home Assistant projít řízenými pravidly blokování.",
       "allowed_region_title": "Limit přístupu GeoIP",

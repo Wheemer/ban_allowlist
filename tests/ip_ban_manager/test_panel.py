@@ -551,3 +551,34 @@ async def test_panel_allowlist_add_fires_panel_sourced_event(
     assert captured == [
         {ATTR_NETWORK: "203.0.113.0/24", ATTR_SOURCE: SOURCE_PANEL},
     ]
+
+
+@pytest.mark.asyncio
+async def test_nabu_casa_exception_toggle_updates_live_policy(hass):
+    """The setting defaults off and panel changes reach the active lookup."""
+    await setup_ip_ban_manager(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    key = "nabu_casa_default_deny_exception"
+    for enabled in (False, True, False):
+        if enabled or key in entry.options:
+            await _async_panel_set_options(hass, {key: enabled})
+        payload = await ban_panel.async_panel_payload(hass, entry)
+        assert payload["settings"][key] is enabled
+        lookup = hass.http.app[KEY_BAN_MANAGER].ip_bans_lookup
+        assert lookup.nabu_casa_default_deny_exception is enabled
+
+
+@pytest.mark.asyncio
+async def test_panel_reports_link_client_certificate_capability(hass, monkeypatch):
+    """Show support as soon as Core offers it, before a CA is configured."""
+    await setup_ip_ban_manager(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    server = type(hass.http)
+    capability = "remote_ssl_peer_certificate"
+    monkeypatch.delattr(server, capability, raising=False)
+    payload = await ban_panel.async_panel_payload(hass, entry)
+    assert payload["settings"]["nabu_casa_mtls_supported"] is False
+
+    monkeypatch.setattr(server, capability, property(lambda _: None), raising=False)
+    payload = await ban_panel.async_panel_payload(hass, entry)
+    assert payload["settings"]["nabu_casa_mtls_supported"] is True

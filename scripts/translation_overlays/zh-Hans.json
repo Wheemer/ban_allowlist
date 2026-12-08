@@ -229,6 +229,8 @@
       "allowlisted_logins_can_ban_hint": "请谨慎：受信任的 IP 也可能被阻止。",
       "default_deny_enabled": "阻止“允许的 IP”之外的所有访问",
       "default_deny_enabled_hint": "请谨慎：仅允许的 IP 可以连接。",
+      "nabu_casa_default_deny_exception": "允许通过 Nabu Casa 远程访问 (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "需要经过验证的客户端证书。 无需将 IP 加入允许列表即可打开登录页。身份验证和其他封锁规则仍然有效。",
       "callback_route_protection_enabled": "保护集成回调",
       "callback_route_protection_enabled_hint": "让 Home Assistant webhook 回调传递托管阻止规则。",
       "allowed_region_title": "GeoIP 访问限制",

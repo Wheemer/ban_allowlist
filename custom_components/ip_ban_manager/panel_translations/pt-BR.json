@@ -108,6 +108,8 @@
     "allowlisted_logins_can_ban_hint": "Cuidado: IPs confiáveis podem ser bloqueados.",
     "default_deny_enabled": "Bloquear tudo fora dos IPs permitidos",
     "default_deny_enabled_hint": "Cuidado: apenas IPs permitidos podem se conectar.",
+    "nabu_casa_default_deny_exception": "Permitir acesso remoto via Nabu Casa (mTLS)",
+    "nabu_casa_default_deny_exception_hint": "Requer um certificado de cliente verificado. Permite abrir a tela de login sem um IP autorizado. A autenticação e os demais bloqueios continuam valendo.",
     "activity_history_hours": "Retenção do histórico (horas)",
     "activity_history_hours_hint": "1-168 horas; até 1.000 eventos. Reduzir a duração exclui registros antigos."
   },

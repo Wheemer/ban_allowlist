@@ -228,6 +228,8 @@
       "allowlisted_logins_can_ban_hint": "Ai grijă: IP-urile de încredere pot fi blocate.",
       "default_deny_enabled": "Blochează tot ce este în afara IP-urilor permise",
       "default_deny_enabled_hint": "Ai grijă: doar IP-urile permise se pot conecta.",
+      "nabu_casa_default_deny_exception": "Permite accesul de la distanță prin Nabu Casa (mTLS)",
+      "nabu_casa_default_deny_exception_hint": "Necesită un certificat de client verificat. Permite accesul la autentificare fără un IP autorizat. Autentificarea și celelalte blocări rămân active.",
       "callback_route_protection_enabled": "Protejați apelurile de integrare",
       "callback_route_protection_enabled_hint": "Permiteți apelurilor Home Assistant webhook să treacă regulile de blocare gestionate.",
       "allowed_region_title": "Limită de acces GeoIP",

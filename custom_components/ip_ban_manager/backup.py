@@ -49,6 +49,7 @@ from .const import (
     CONF_IP_ADDRESSES,
     CONF_IPV6_LOCAL_DEFAULTS_MIGRATED,
     CONF_LOGIN_ATTEMPTS_THRESHOLD,
+    CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
     CONF_NPM,
     CONF_REGIONAL_LOGIN_THRESHOLDS,
     CONF_SIDEBAR_PANEL_ENABLED,
@@ -249,6 +250,10 @@ def config_export_payload(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, 
             ),
             CONF_ALLOWLISTED_LOGINS_CAN_BAN: entry_allowlisted_logins_can_ban(entry),
             CONF_DEFAULT_DENY_ENABLED: entry_default_deny_enabled(entry),
+            CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: entry.options.get(
+                CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION
+            )
+            is True,
             CONF_ALLOWED_REGION_MODE: entry_allowed_region_mode(entry),
             CONF_ALLOWED_REGION_COUNTRY: entry_allowed_region_country(entry),
             CONF_ALLOWED_REGION_SUBDIVISION: entry_allowed_region_subdivision(entry),
@@ -729,6 +734,11 @@ async def _async_apply_config_backup_payload(
             ),
             CONF_ALLOWLISTED_LOGINS_CAN_BAN: allowlisted_logins_can_ban,
             CONF_DEFAULT_DENY_ENABLED: default_deny_enabled,
+            CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: _bool_from_import(
+                settings,
+                CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
+                entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True,
+            ),
             **allowed_region_options,
             **region_settings,
             CONF_GEOIP_ENABLED: geoip_enabled,
