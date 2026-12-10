@@ -137,7 +137,9 @@ When **Block everything outside Allowed IPs** is enabled, **Allow Nabu Casa
 remote access (mTLS)** can exempt verified Home Assistant Link connections
 from that allowlist requirement. It is off by default and requires Home
 Assistant 2026.12 or later with **Require client certificates for remote access**
-configured in the HTTP settings. Only connections that present a client
+configured in the HTTP settings. See [Home Assistant's official HTTP setup
+instructions](https://www.home-assistant.io/integrations/http/#options-in-the-ui).
+Only connections that present a client
 certificate verified by the Link TLS server qualify. Home Assistant still
 requires authentication, and exact bans, blocked networks, and Public Region
 Lock remain in effect. Direct and NGINX Proxy Manager connections are not exempt.
