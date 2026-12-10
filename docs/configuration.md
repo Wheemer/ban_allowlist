@@ -143,6 +143,51 @@ requires authentication, and exact bans, blocked networks, and Public Region
 Lock remain in effect. Direct and NGINX Proxy Manager connections are not exempt.
 Test your client certificate from outside your network before relying on it.
 
+#### Create and install a client certificate
+
+These steps create a private certificate authority (CA) and one client
+certificate for a phone, using the Home Assistant SSH or Terminal add-on.
+
+1. Connect via SSH or open the **Terminal & SSH** app in Home Assistant.
+2. Install OpenSSL: `apk add openssl`
+3. Create the CA and the phone certificate in `/ssl`:
+
+   ```bash
+   cd /ssl
+
+   # 1. Create your private Certificate Authority (CA)
+   openssl genrsa -out ca.key 4096
+   openssl req -x509 -new -nodes -key ca.key -sha256 -days 3650 -out ca.crt -subj "/CN=Home Assistant Client CA"
+
+   # 2. Create the certificate for your phone
+   openssl genrsa -out phone.key 2048
+   openssl req -new -key phone.key -out phone.csr -subj "/CN=MyPhone"
+   openssl x509 -req -in phone.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out phone.crt -days 3650 -sha256
+
+   # 3. Bundle the phone certificate into a .p12 file (you will be asked to set an export password)
+   openssl pkcs12 -export -out phone.p12 -inkey phone.key -in phone.crt
+   ```
+
+4. Temporarily copy the bundle into the public web folder
+   (`cp /ssl/phone.p12 /config/www/phone.p12`), download it in your phone's
+   browser from `http://<your-ha-local-ip>:8123/local/phone.p12`, and import it.
+   On Android you are asked for the export password from the previous step;
+   if the certificate type is **VPN & app user certificate**, it is installed.
+   iPhone instructions: TODO.
+5. Delete the temporary copy right after downloading
+   (`rm /config/www/phone.p12`) so your private certificate file is not left in
+   a public web folder.
+6. Open **Settings → System → Network**.
+7. Set **SSL peer certificate path** to `/ssl/ca.crt`.
+8. Enable **Require client certificates for remote access**. Leave **SSL
+   certificate path** and **SSL key path** blank so local HTTP access keeps
+   working without certificate prompts.
+9. When you connect locally with the Home Assistant app, it asks whether to
+   update your remote configuration. Accept.
+
+Keep `ca.key` and `phone.key` private. Anyone holding them can issue or use
+client certificates for your instance.
+
 ### Blocked IPs
 
 Blocked IPs are exact Home Assistant bans. They stay in Home Assistant's native live ban manager and `ip_bans.yaml`.
