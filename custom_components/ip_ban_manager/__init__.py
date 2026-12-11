@@ -24,7 +24,7 @@ from homeassistant.components.http.ban import (
 from homeassistant.config_entries import SOURCE_IMPORT as HA_SOURCE_IMPORT
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
@@ -235,6 +235,9 @@ _RELOADABLE_MODULES = (
     "custom_components.ip_ban_manager.region_rules",
     "custom_components.ip_ban_manager.activity",
     "custom_components.ip_ban_manager.blocked_request_log",
+    "custom_components.ip_ban_manager.npm_mtls",
+    "custom_components.ip_ban_manager.link_certificates",
+    "custom_components.ip_ban_manager.npm_wizard",
     "custom_components.ip_ban_manager.ban_lookup",
     "custom_components.ip_ban_manager.ban_ops",
     "custom_components.ip_ban_manager.geoip_cache",
@@ -667,6 +670,21 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _handle_http_notifications(hass)
 
     _register_services(hass)
+    from .nginx_proxy_manager import entry_npm_config
+    from .npm_mtls import selected_npm_mtls
+    from .npm_wizard import async_start_npm_listener
+
+    npm_config = entry_npm_config(entry)
+    host_id = npm_config.get("proxy_host_id")
+    if (
+        npm_config.get("enabled")
+        and isinstance(host_id, int)
+        and selected_npm_mtls(npm_config, host_id).get("listener_probe")
+    ):
+        try:
+            await async_start_npm_listener(hass, host_id)
+        except HomeAssistantError:
+            _LOGGER.exception("Separate NPM HTTPS listener could not start")
     _setup_npm_sync(hass)
     hass.data[_PLATFORMS_SETUP_STARTED] = True
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -718,7 +736,9 @@ async def _async_unload_runtime(hass: HomeAssistant) -> None:
 
     await async_stop_legacy_work(hass)
     from .geoip import async_stop_local_region, stop_geoip_updates
+    from .npm_wizard import async_stop_npm_listener
 
+    await async_stop_npm_listener(hass)
     await stop_geoip_updates(hass)
     await async_stop_local_region(hass)
     from .reverse_dns import async_stop_reverse_dns
@@ -767,7 +787,12 @@ async def _async_unload_runtime(hass: HomeAssistant) -> None:
             hass.services.async_remove(DOMAIN, service)
     from homeassistant.helpers import issue_registry as ir
 
-    from .health import HEALTH_CHECK_FAILED_ISSUE_ID, clear_health_grace
+    from .health import (
+        HEALTH_CHECK_FAILED_ISSUE_ID,
+        LINK_CERTIFICATE_SETUP_ISSUE_ID,
+        clear_health_grace,
+    )
 
     clear_health_grace(hass, invalidate=True)
     ir.async_delete_issue(hass, DOMAIN, HEALTH_CHECK_FAILED_ISSUE_ID)
+    ir.async_delete_issue(hass, DOMAIN, LINK_CERTIFICATE_SETUP_ISSUE_ID)

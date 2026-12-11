@@ -128,6 +128,10 @@
       "title": "IP Ban Manager health check needs attention",
       "description": "IP Ban Manager found one or more setup issues that can affect live ban management:\n\n{issues}\n\nOpen the IP Ban Manager panel after fixing these items to refresh the health check."
     },
+    "link_certificate_setup": {
+      "title": "Finish setting up Home Assistant Link client certificates",
+      "description": "IP Ban Manager's Link exception is enabled, but Home Assistant is not requiring client certificates for remote access. The exception will not let uncertified connections through. Finish enrolling a device and enable Require client certificates for remote access in Home Assistant's HTTP settings, or turn off the Link exception in IP Ban Manager."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager request failed",
       "description": "{issues}"

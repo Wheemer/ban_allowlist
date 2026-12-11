@@ -81,6 +81,7 @@ def _event_key(event: Mapping[str, object]) -> tuple[object, ...]:
         event.get("method"),
         event.get("status"),
         event.get("timestamp"),
+        event.get("verified_link") is True,
     )
 
 
@@ -121,6 +122,12 @@ def _sanitize_event(event: Mapping[str, object]) -> dict[str, object] | None:
         "host": str(event.get("host") or "")[:255],
         "detail": str(event.get("detail") or "")[:160],
         "timestamp": dt_util.as_utc(timestamp).isoformat(),
+        **(
+            {"verified_link": True}
+            if event.get("source") == "home_assistant"
+            and event.get("verified_link") is True
+            else {}
+        ),
     }
 
 
@@ -303,10 +310,17 @@ async def async_clear_history(hass: HomeAssistant) -> None:
         )
 
 
-def history_activity(hass: HomeAssistant) -> list[dict[str, object]]:
+def history_activity(
+    hass: HomeAssistant, *, summarize: bool = True
+) -> list[dict[str, object]]:
     """Return persisted, sanitized activity within configured retention."""
     _trim_history(hass)
-    return group_activity(_history(hass))[:MAX_ACTIVITY_HISTORY_DISPLAY_EVENTS]
+    rows = list(_history(hass))
+    return (
+        group_activity(rows)[:MAX_ACTIVITY_HISTORY_DISPLAY_EVENTS]
+        if summarize
+        else rows
+    )
 
 
 def _events(hass: HomeAssistant) -> list[dict[str, object]]:
@@ -341,6 +355,7 @@ def record_activity(
     host: str = "",
     detail: str = "",
     timestamp: datetime | None = None,
+    verified_link: bool = False,
 ) -> None:
     """Record one sanitized activity event in recent and bounded history."""
     try:
@@ -360,6 +375,11 @@ def record_activity(
         "detail": str(detail or "")[:160],
         "timestamp": (timestamp or dt_util.utcnow()).isoformat(),
         "_monotonic": now,
+        **(
+            {"verified_link": True}
+            if verified_link and source == "home_assistant"
+            else {}
+        ),
     }
     events.append(event)
     del events[:-MAX_ACTIVITY_EVENTS]
@@ -393,15 +413,16 @@ def record_activity(
             _schedule_history_save(hass)
 
 
-def local_activity(hass: HomeAssistant) -> list[dict[str, object]]:
+def local_activity(
+    hass: HomeAssistant, *, summarize: bool = True
+) -> list[dict[str, object]]:
     """Return recent Home Assistant activity without internal bookkeeping."""
     _prune(hass)
-    return group_activity(
-        [
-            {key: value for key, value in event.items() if not key.startswith("_")}
-            for event in reversed(_events(hass))
-        ]
-    )
+    rows = [
+        {key: value for key, value in event.items() if not key.startswith("_")}
+        for event in reversed(_events(hass))
+    ]
+    return group_activity(rows) if summarize else rows
 
 
 def group_activity(events: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
@@ -545,7 +566,10 @@ def without_disallowed_activity(
             continue
         if _is_allowed(address, live_blocked_networks):
             continue
-        if live_default_deny:
+        if live_default_deny and not (
+            event.get("source") == "home_assistant"
+            and event.get("verified_link") is True
+        ):
             continue
         if region_settings["public_region_enabled"] and not geoip_regions_allow_ip(
             hass, address, region_rules
@@ -624,13 +648,16 @@ def parse_npm_access_line(
 
 
 def merge_activity(
-    hass: HomeAssistant, npm_events: Sequence[Mapping[str, object]] | None = None
+    hass: HomeAssistant,
+    npm_events: Sequence[Mapping[str, object]] | None = None,
+    *,
+    summarize: bool = True,
 ) -> list[dict[str, object]]:
     """Return local and NPM activity, newest first, with duplicate rows collapsed."""
-    merged: list[dict[str, object]] = [*local_activity(hass)]
+    merged = local_activity(hass, summarize=False)
     if npm_events:
         merged.extend(dict(event) for event in npm_events if is_recent_activity(event))
-    return group_activity(merged)[:MAX_ACTIVITY_EVENTS]
+    return group_activity(merged)[:MAX_ACTIVITY_EVENTS] if summarize else merged
 
 
 def record_history_events(

@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.11.7
+
+### 🔐 Remote access
+
+- Add opt-in client certificate exceptions for Nginx Proxy Manager and Home Assistant Link. A verified certificate can satisfy the default-deny IP allowlist requirement; normal sign-in and other blocking rules still apply.
+- Set up NPM device certificates from the panel on your local network, with feedback when downloading the certificate or copying its password.
+- View enrolled devices and manage their exceptions individually. Compatible Companion app requests can supply the registered phone name automatically.
+
+### 🛠️ Reliability
+
+- Make allowlist changes atomic and improve incoming activity handling.
+- Enable the Home Assistant Link certificate setup repair when additional configuration is needed.
+- Update uv to 0.13.13 and the setup-uv GitHub Action to 10.4.2.
+
 ## v1.11.7-1
 
 ### 🔐 Remote access

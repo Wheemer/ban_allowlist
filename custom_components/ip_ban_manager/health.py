@@ -14,9 +14,15 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import ATTR_HEALTH_ISSUES, DOMAIN, LEGACY_DOMAIN
+from .const import (
+    ATTR_HEALTH_ISSUES,
+    CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
+    DOMAIN,
+    LEGACY_DOMAIN,
+)
 from .entry_helpers import (
     entry_allowed_region_mode,
+    entry_default_deny_enabled,
     entry_geoip_enabled,
     entry_regional_login_thresholds,
     native_ip_banning_enabled,
@@ -38,6 +44,7 @@ INTEGRATION_DISABLED_BY_YAML_ISSUE_ID = "integration_disabled_by_yaml"
 LEGACY_YAML_PRESENT_ISSUE_ID = "legacy_yaml_present"
 LEGACY_FOLDER_CLEANUP_FAILED_ISSUE_ID = "legacy_folder_cleanup_failed"
 HEALTH_CHECK_FAILED_ISSUE_ID = "health_check_failed"
+LINK_CERTIFICATE_SETUP_ISSUE_ID = "link_certificate_setup"
 TRANSIENT_HEALTH_ISSUE_KEYS = frozenset(
     {
         "legacy_cleanup_pending",
@@ -249,6 +256,23 @@ async def async_update_health_issue(hass: HomeAssistant) -> None:
     lifetime = hass.data.setdefault(_HEALTH_LIFETIME, object())
     if entry is None or hass.data.get(KEY_SETUP_IN_PROGRESS):
         return
+    if (
+        entry_default_deny_enabled(entry)
+        and entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True
+        and not getattr(hass.http, "remote_ssl_peer_certificate", None)
+    ):
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            LINK_CERTIFICATE_SETUP_ISSUE_ID,
+            is_fixable=False,
+            is_persistent=True,
+            learn_more_url="https://www.home-assistant.io/integrations/http/#options-in-the-ui",
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=LINK_CERTIFICATE_SETUP_ISSUE_ID,
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, LINK_CERTIFICATE_SETUP_ISSUE_ID)
     health = await async_health_status(hass)
     if (
         hass.data.get(_HEALTH_LIFETIME) is not lifetime

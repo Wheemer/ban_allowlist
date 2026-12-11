@@ -710,6 +710,10 @@ async def _async_apply_config_backup_payload(
                 imported_npm["access_list_id"] = 0
         if same_host and current_npm.get("hosts"):
             imported_npm["hosts"] = current_npm["hosts"]
+        if same_host and current_npm.get("client_certificate_exception"):
+            imported_npm["client_certificate_exception"] = current_npm[
+                "client_certificate_exception"
+            ]
         npm_updates[CONF_NPM] = imported_npm
         from .nginx_proxy_manager import _clear_sync_failure
 

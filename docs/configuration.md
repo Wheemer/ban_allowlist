@@ -145,6 +145,18 @@ requires authentication, and exact bans, blocked networks, and Public Region
 Lock remain in effect. Direct and NGINX Proxy Manager connections are not exempt.
 Test your client certificate from outside your network before relying on it.
 
+On supported Home Assistant versions, **Set up Link client certificate** in
+**Settings > Advanced** can create a dedicated CA and generate a
+password-protected device certificate. Download and import that certificate
+on the device. Generate a separate certificate for each device. The wizard
+shows the CA path to enter in Home Assistant's HTTP settings; it does not
+change those settings or restart Core.
+
+If an SSL peer certificate path is already configured, do not replace it
+without planning how existing clients will retain access. Setting a peer CA
+can also affect local HTTPS clients. Keep the CA private key and device
+downloads private.
+
 ### Blocked IPs
 
 Blocked IPs are exact Home Assistant bans. They stay in Home Assistant's native live ban manager and `ip_bans.yaml`.
@@ -196,6 +208,74 @@ Only the clearly marked IP Ban Manager block in each protected host's advanced c
 
 > [!WARNING]
 > NPM evaluates edge rules before a request reaches Home Assistant. When **Protect integration callbacks** is enabled, IP Ban Manager mirrors the same protected callback routes to the selected Home Assistant Proxy Host. Exact IP bans still apply to those routes.
+
+#### Client certificates
+
+**NPM client certificates (mTLS)** let clients with a verified device
+certificate skip only the default-deny IP allowlist. When **Protect all
+domains** is off, the exception applies only to the selected Home Assistant
+proxy host. When it is on, the same device certificate works on the protected
+HTTPS proxy hosts. Other hosts keep their own HTTPS certificates, upstreams,
+and NPM access lists. Home Assistant Link is separate.
+
+Use a Force SSL proxy host without custom locations, custom advanced
+configuration, or an NPM access list. Configure trusted proxy forwarding as
+usual. The wizard needs a trusted HTTPS connection to NPM's admin API and
+certificate-management permissions. Other protected hosts must also use Force
+SSL. Disabled proxy hosts are ignored. The wizard preserves simple
+address-based advanced rules that only return `403`; other custom rules and
+locations must be reviewed before activation. Existing access lists on
+secondary hosts must use **Satisfy All**;
+a device certificate does not bypass an existing access list.
+
+For initial setup, **Generate device certificate** creates a password-protected download
+and stages a separate, mutually authenticated HTTPS listener on Home Assistant
+TCP port `18123`. NPM must be able to reach that port on the same address it
+already uses for Home Assistant. For bridged containers on separate hosts, this
+may require publishing the port. The wizard does not change Home Assistant's
+normal HTTP settings, port, or certificate, and does not restart Core.
+
+After importing the first device certificate, use **Verify and enable** from
+the selected NPM address. This one-time step tests the private NPM-to-Home
+Assistant connection before switching the Home Assistant proxy host. Other hosts use that same listener
+for authorization only; their normal upstreams do not change. When
+the exception is off, the proxy uses its original upstream; direct access
+continues to use the normal Home Assistant port either way. Certificate files
+and credentials are not in manual exports. Reopen the panel with the same
+browser profile and admin account to recover the existing download and import
+password. Once the app connects with the certificate, there is no further
+verification or enrollment step for that device.
+
+To add another phone, open **Settings > Nginx Proxy Manager** in the IP Ban
+Manager panel on that phone while connected to your home Wi-Fi. Sign in as a
+Home Assistant administrator. Select **Set up this device**, download the
+certificate, and copy its import password. You do not need remote access to
+download the certificate, and you do not need to enable the exception again.
+
+##### Install on your phone
+
+- **Android:** Follow [Home Assistant Companion's TLS client authentication
+  instructions](https://companion.home-assistant.io/docs/getting_started/#tls-client-authentication).
+  Install the downloaded `.p12` as a **VPN & app user certificate**.
+- **iPhone and iPad:** Follow the [Home Assistant community guide for importing
+  into the Companion app](https://community.home-assistant.io/t/guide-secure-remote-mtls-and-local-ha-access/1003197).
+  Import the `.p12` in the app's **Client Certificate** settings for your
+  server. Installing it only as an iOS profile is not enough for the app.
+
+Use the import password shown in IP Ban Manager, then test the Companion app
+with Wi-Fi off before relying on remote access.
+
+If Android stays on **Extracting**, retry with the same certificate and its
+matching password. Do not set up the phone again just to get another download.
+The password and certificate file grant access together; do not share them.
+
+**Enrolled devices** at the bottom of the NPM section distinguishes downloads
+from devices that have connected. It shows the model and OS when supplied by
+the Companion app and the last verified IP. A matching Companion app
+registration can supply the phone's name automatically after it sends a
+request with the verified certificate. Turning off a device's exception stops that
+certificate from bypassing default deny; it does not change the global policy
+or the permissions of other certificates.
 
 ## Backup And Restore
 

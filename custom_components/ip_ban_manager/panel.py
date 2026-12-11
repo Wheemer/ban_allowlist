@@ -12,16 +12,24 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.http import current_request
 
 from .activity import (
     KEY_ACTIVITY_HISTORY_ERROR,
+    MAX_ACTIVITY_EVENTS,
+    MAX_ACTIVITY_HISTORY_DISPLAY_EVENTS,
+    group_activity,
     history_activity,
     merge_activity,
     without_allowlisted_activity,
     without_disallowed_activity,
     without_policy_denied_activity,
 )
-from .ban_lookup import _is_allowed, _normalize_remote_addr
+from .ban_lookup import (
+    _current_request_has_verified_link_certificate,
+    _is_allowed,
+    _normalize_remote_addr,
+)
 from .const import (
     ALLOWED_REGION_ANYWHERE,
     ATTR_BACKUP,
@@ -94,6 +102,7 @@ from .geoip import (
 )
 from .i18n import async_load_panel_translations, async_normalize_language
 from .legacy_migration import ENTRY_TITLE
+from .link_certificates import link_certificate_setup_available
 from .network_policy import (
     apply_ban_settings,
     apply_blocked_networks,
@@ -104,6 +113,8 @@ from .network_policy import (
 from .nginx_proxy_manager import (
     async_detect_npm_addon,
     async_npm_activity,
+    entry_npm_config,
+    npm_disabled_device_serials,
     npm_panel_status,
     schedule_npm_sync,
 )
@@ -113,6 +124,8 @@ from .notifications import (
     silence_allowlisted_login_notifications,
     unsilence_allowlisted_login_notifications,
 )
+from .npm_device_registry import npm_device_inventory
+from .npm_mtls import npm_request_has_verified_client
 from .panel_assets import async_integration_version, async_panel_js_url
 from .region_rules import entry_public_region_settings, normalize_public_region_settings
 from .runtime_options import (
@@ -194,6 +207,20 @@ async def async_panel_payload(
     geoip = await hass.async_add_executor_job(geoip_status, hass, entry)
     geoip["local_region"] = None
     npm_activity = []
+    npm = npm_panel_status(hass, entry)
+    certificates = npm.get("client_certificates")
+    if isinstance(certificates, dict) and isinstance(
+        setup_id := certificates.get("listener_probe"), str
+    ):
+        devices = await hass.async_add_executor_job(
+            npm_device_inventory, hass.config.config_dir, setup_id
+        )
+        disabled = npm_disabled_device_serials(entry_npm_config(entry))
+        npm["enrolled_devices"] = [
+            {**device, "exception_enabled": device["serial"] not in disabled}
+            for device in devices
+            if "serial" in device
+        ]
     npm_discovery: dict[str, object] = {"addon_detected": False}
     if not initial:
         results = await asyncio.gather(
@@ -213,8 +240,8 @@ async def async_panel_payload(
             npm_activity = results[1]
         if isinstance(results[2], dict):
             npm_discovery = results[2]
-    activity = merge_activity(hass, npm_activity)
-    activity_history = history_activity(hass)
+    activity = merge_activity(hass, npm_activity, summarize=False)
+    activity_history = history_activity(hass, summarize=False)
     include_blocked_activity = entry_blocked_request_logging_enabled(entry)
     allowlist_networks = hass.http.app.get(
         KEY_ALLOWLIST, parse_allowlist(entry_ip_addresses(entry))
@@ -232,12 +259,19 @@ async def async_panel_payload(
 
     def filter_activity() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
         return (
-            without_disallowed_activity(
-                hass, entry, activity, include_blocked=include_blocked_activity
-            ),
-            without_disallowed_activity(
-                hass, entry, activity_history, include_blocked=include_blocked_activity
-            ),
+            group_activity(
+                without_disallowed_activity(
+                    hass, entry, activity, include_blocked=include_blocked_activity
+                )
+            )[:MAX_ACTIVITY_EVENTS],
+            group_activity(
+                without_disallowed_activity(
+                    hass,
+                    entry,
+                    activity_history,
+                    include_blocked=include_blocked_activity,
+                )
+            )[:MAX_ACTIVITY_HISTORY_DISPLAY_EVENTS],
         )
 
     activity, activity_history = await hass.async_add_executor_job(filter_activity)
@@ -282,9 +316,7 @@ async def async_panel_payload(
             ),
             CONF_ALLOWLISTED_LOGINS_CAN_BAN: entry_allowlisted_logins_can_ban(entry),
             CONF_DEFAULT_DENY_ENABLED: entry_default_deny_enabled(entry),
-            "nabu_casa_mtls_supported": hasattr(
-                type(hass.http), "remote_ssl_peer_certificate"
-            ),
+            "nabu_casa_mtls_supported": link_certificate_setup_available(hass),
             CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: entry.options.get(
                 CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION
             )
@@ -303,7 +335,7 @@ async def async_panel_payload(
         },
         "geoip": geoip,
         "nginx_proxy_manager": {
-            **npm_panel_status(hass, entry),
+            **npm,
             **npm_discovery,
         },
         "activity": activity,
@@ -490,6 +522,35 @@ async def _async_panel_set_options(
             current_blocked_network_strings(hass),
             bool(current_options[CONF_DEFAULT_DENY_ENABLED]),
         )
+    if (
+        client_address
+        and current_options[CONF_DEFAULT_DENY_ENABLED]
+        and (
+            not entry_default_deny_enabled(entry)
+            or (
+                CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION in options
+                and entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True
+                and not current_options[CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION]
+                and _current_request_has_verified_link_certificate()
+            )
+        )
+    ):
+        client_ip = _normalize_remote_addr(ip_address(client_address))
+        if not (
+            _is_allowed(client_ip, hass.http.app.get(KEY_ALLOWLIST, ()))
+            or _is_allowed(
+                client_ip, hass.http.app.get(KEY_INTERNAL_BYPASS_NETWORKS, ())
+            )
+            or npm_request_has_verified_client(current_request.get())
+            or (
+                current_options[CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION]
+                and _current_request_has_verified_link_certificate()
+            )
+        ):
+            raise HomeAssistantError(
+                "This change would block your current connection. "
+                "Add your current IP to Allowed IPs or make the change from an allowed connection."
+            )
     if current_options[CONF_GEOIP_ENABLED]:
         geoip_path = geoip_database_path(hass)
         if await hass.async_add_executor_job(path_is_file, geoip_path):

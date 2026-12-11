@@ -582,3 +582,79 @@ async def test_panel_reports_link_client_certificate_capability(hass, monkeypatc
     monkeypatch.setattr(server, capability, property(lambda _: None), raising=False)
     payload = await ban_panel.async_panel_payload(hass, entry)
     assert payload["settings"]["nabu_casa_mtls_supported"] is True
+
+
+@pytest.mark.asyncio
+async def test_default_deny_guards_current_client_but_allows_verified_link(
+    hass, monkeypatch
+):
+    await setup_ip_ban_manager(hass)
+    monkeypatch.setattr(ban_panel, "async_validate_panel_network_safety", AsyncMock())
+    verified = False
+    monkeypatch.setattr(
+        ban_panel, "_current_request_has_verified_link_certificate", lambda: verified
+    )
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    before = dict(entry.options)
+    options = {"default_deny_enabled": True, "nabu_casa_default_deny_exception": True}
+    with pytest.raises(HomeAssistantError, match="block your current connection"):
+        await ban_panel.async_panel_set_options(hass, options, client_address="8.8.4.4")
+    assert entry.options == before
+
+    verified = True
+    await ban_panel.async_panel_set_options(hass, options, client_address="8.8.4.4")
+    with pytest.raises(HomeAssistantError, match="block your current connection"):
+        await ban_panel.async_panel_set_options(
+            hass, {"nabu_casa_default_deny_exception": False}, client_address="8.8.4.4"
+        )
+    assert entry.options["nabu_casa_default_deny_exception"] is True
+    await ban_panel.async_panel_set_options(
+        hass, {"nabu_casa_default_deny_exception": False}, client_address="192.168.1.1"
+    )
+    assert entry.options["nabu_casa_default_deny_exception"] is False
+
+
+@pytest.mark.asyncio
+async def test_panel_keeps_verified_link_activity_after_filtering(hass, monkeypatch):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.ip_ban_manager import activity
+
+    await setup_ip_ban_manager(hass)
+    monkeypatch.setattr(ban_panel, "async_validate_panel_network_safety", AsyncMock())
+    await ban_panel.async_panel_set_options(hass, {"default_deny_enabled": True})
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    now = dt_util.utcnow()
+    activity.record_activity(
+        hass,
+        source="home_assistant",
+        ip="8.8.4.4",
+        path="/verified",
+        status=401,
+        timestamp=now - timedelta(seconds=1),
+        verified_link=True,
+    )
+    activity.record_activity(
+        hass,
+        source="home_assistant",
+        ip="8.8.4.4",
+        path="/direct",
+        status=401,
+        timestamp=now,
+    )
+    activity.record_activity(
+        hass,
+        source="nginx_proxy_manager",
+        ip="1.1.1.1",
+        path="/proxy",
+        status=200,
+        timestamp=now,
+        verified_link=True,
+    )
+    payload = await ban_panel.async_panel_payload(hass, entry, initial=True)
+    for key in ("activity", "activity_history"):
+        assert [
+            (row["ip"], row["path"], row["request_count"]) for row in payload[key]
+        ] == [("8.8.4.4", "/verified", 1)]
