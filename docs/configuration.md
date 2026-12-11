@@ -8,6 +8,8 @@ Detailed setup, behavior, recovery, and automation reference for IP Ban Manager.
 
 On Home Assistant 2026.11 or later, use [Marketplace](https://www.home-assistant.io/integrations/marketplace/#custom-repositories).
 
+[![Open IP Ban Manager in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
+
 1. Open **Settings > Marketplace** and select **Add from link**.
 2. Enter `https://github.com/Wheemer/ip-ban-manager`. Connect GitHub if prompted, then select **Add**.
 3. Open **IP Ban Manager** and install it.
