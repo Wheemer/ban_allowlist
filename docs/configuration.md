@@ -6,17 +6,16 @@ Detailed setup, behavior, recovery, and automation reference for IP Ban Manager.
 
 ## Install
 
-[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
+On Home Assistant 2026.11 or later, use [Marketplace](https://www.home-assistant.io/integrations/marketplace/#custom-repositories).
 
-If the button does not work:
+1. Open **Settings > Marketplace** and select **Add from link**.
+2. Enter `https://github.com/Wheemer/ip-ban-manager`. Connect GitHub if prompted, then select **Add**.
+3. Open **IP Ban Manager** and install it.
+4. Restart Home Assistant Core, then add **IP Ban Manager** from **Settings > Devices & services > Add integration**.
 
-1. Open HACS.
-2. In **Custom repositories**, add `https://github.com/Wheemer/ip-ban-manager` with category **Integration**.
-3. Install **IP Ban Manager**.
-4. Restart Home Assistant once so the custom integration is loaded.
-5. Add it from **Settings > Devices & services > Add integration**.
+On supported Home Assistant versions before 2026.11, open **HACS > Custom repositories**, add the same URL as an **Integration**, then follow steps 3 and 4.
 
-Restart Home Assistant Core after a HACS installation or update. Reloading the integration tears down and restores its hooks, services, and panel API, and reloads its runtime Python modules. A reload does not replace every imported module, so it is not a substitute for the post-update Core restart.
+Restart Home Assistant Core after installing or updating. Reloading the integration tears down and restores its hooks, services, and panel API, and reloads its runtime Python modules. A reload does not replace every imported module, so it is not a substitute for the post-update Core restart.
 
 Active integration calls finish before runtime Python is reloaded. Failed reloads
 restore the previous module bindings instead of leaving a partially replaced
@@ -70,8 +69,8 @@ permits and stack on narrow screens. Incoming activity updates without refreshin
 the whole panel. Allowed IPs **Add** stays inactive while its field is empty.
 
 List **Add**, **Block**, and **Remove** actions apply immediately. Panel changes
-do not require a Home Assistant restart. Installing updated Python files through
-HACS still requires a Core restart.
+do not require a Home Assistant restart. Installing or updating the integration
+still requires a Core restart.
 
 When upgrading an existing local-safe-default configuration, IP Ban Manager can
 add the detected IPv6 link-local subnet to **Allowed IPs** once. This preserves
@@ -441,5 +440,5 @@ also read their address and network attributes.
 
 - Old Ban Allowlist config entries and installed files are never removed by IP Ban Manager.
 - After migrating, remove the old integration manually and restart Home Assistant.
-- HACS installs should contain only `custom_components/ip_ban_manager`.
+- The installed integration files belong in `custom_components/ip_ban_manager`.
 - Release details are in [CHANGELOG.md](../CHANGELOG.md).
