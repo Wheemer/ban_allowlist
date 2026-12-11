@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.11.7
+## v1.12.0
 
 ### 🔐 Remote access
 
