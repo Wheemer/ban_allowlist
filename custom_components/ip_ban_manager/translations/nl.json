@@ -128,6 +128,10 @@
       "title": "Gezondheidscontrole IP Ban Manager vereist aandacht",
       "description": "IP Ban Manager vond een of meer setupproblemen die live banbeheer kunnen beïnvloeden:\n\n{issues}\n\nOpen het IP Ban Manager-paneel na het oplossen om de gezondheidscontrole te vernieuwen."
     },
+    "link_certificate_setup": {
+      "title": "Voltooi de installatie van clientcertificaten voor Home Assistant Link",
+      "description": "De Link-uitzondering is actief, maar externe toegang vereist geen clientcertificaat. Registreer een apparaat en schakel de vereiste in bij de HTTP-instellingen, of schakel de uitzondering uit."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Verzoek mislukt.",
       "description": "{issues}"

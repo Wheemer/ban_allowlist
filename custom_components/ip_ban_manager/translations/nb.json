@@ -128,6 +128,10 @@
       "title": "IP Ban Manager-helsesjekk krever oppmerksomhet",
       "description": "IP Ban Manager fant ett eller flere oppsettsproblemer som kan påvirke live utestengelsesadministrasjon:\n\n{issues}\n\nÅpne IP Ban Manager-panelet etter at du har rettet disse for å oppdatere helsesjekken."
     },
+    "link_certificate_setup": {
+      "title": "Fullfør oppsettet av klientsertifikater for Home Assistant Link",
+      "description": "Link-unntaket er aktivt, men ekstern tilgang krever ikke klientsertifikater. Registrer en enhet og aktiver kravet i HTTP-innstillingene, eller slå av unntaket."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Forespørselen mislyktes.",
       "description": "{issues}"

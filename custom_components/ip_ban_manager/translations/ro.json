@@ -128,6 +128,10 @@
       "title": "Verificarea stării IP Ban Manager necesită atenție",
       "description": "IP Ban Manager a găsit una sau mai multe probleme de configurare care pot afecta gestionarea interdicțiilor live:\n\n{issues}\n\nDeschide panoul IP Ban Manager după remediere pentru a reîmprospăta verificarea stării."
     },
+    "link_certificate_setup": {
+      "title": "Finalizează configurarea certificatelor de client pentru Home Assistant Link",
+      "description": "Excepția Link este activă, dar accesul de la distanță nu necesită certificate de client. Înregistrează un dispozitiv și activează cerința în setările HTTP sau dezactivează excepția."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Cererea a eșuat.",
       "description": "{issues}"

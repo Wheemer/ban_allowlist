@@ -128,6 +128,10 @@
       "title": "IP Ban Manager のヘルスチェックに注意が必要",
       "description": "IP Ban Manager は、ライブ BAN 管理に影響する可能性のある 1 つ以上のセットアップ問題を見つけました:\n\n{issues}\n\n修正後、IP Ban Manager パネルを開いてヘルスチェックを更新してください。"
     },
+    "link_certificate_setup": {
+      "title": "Home Assistant Link のクライアント証明書の設定を完了してください",
+      "description": "Link の例外は有効ですが、リモートアクセスにクライアント証明書が必須になっていません。端末を登録して HTTP 設定で証明書を必須にするか、例外を無効にしてください。"
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · リクエストに失敗しました。",
       "description": "{issues}"

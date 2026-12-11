@@ -128,6 +128,10 @@
       "title": "IP Ban Managerin kuntotarkistus vaatii huomiota",
       "description": "IP Ban Manager löysi yhden tai useamman asetusongelman, jotka voivat vaikuttaa live-estojen hallintaan:\n\n{issues}\n\nAvaa IP Ban Manager -paneeli korjausten jälkeen päivittääksesi kuntotarkistuksen."
     },
+    "link_certificate_setup": {
+      "title": "Viimeistele Home Assistant Linkin asiakasvarmenteiden määritys",
+      "description": "Link-poikkeus on käytössä, mutta etäkäyttö ei vaadi asiakasvarmenteita. Rekisteröi laite ja ota vaatimus käyttöön HTTP-asetuksissa tai poista poikkeus käytöstä."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Pyyntö epäonnistui.",
       "description": "{issues}"

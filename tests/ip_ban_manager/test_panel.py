@@ -570,7 +570,11 @@ async def test_nabu_casa_exception_toggle_updates_live_policy(hass):
 
 @pytest.mark.asyncio
 async def test_panel_reports_link_client_certificate_capability(hass, monkeypatch):
-    """Show support as soon as Core offers it, before a CA is configured."""
+    """Show support only when Core supports certificates and Link is active."""
+    from types import SimpleNamespace
+
+    from homeassistant import components
+
     await setup_ip_ban_manager(hass)
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     server = type(hass.http)
@@ -580,6 +584,19 @@ async def test_panel_reports_link_client_certificate_capability(hass, monkeypatc
     assert payload["settings"]["nabu_casa_mtls_supported"] is False
 
     monkeypatch.setattr(server, capability, property(lambda _: None), raising=False)
+    payload = await ban_panel.async_panel_payload(hass, entry)
+    assert payload["settings"]["nabu_casa_mtls_supported"] is False
+
+    hass.config.components.add("cloud")
+    monkeypatch.setattr(
+        components,
+        "cloud",
+        SimpleNamespace(
+            async_active_subscription=lambda _: True,
+            async_remote_ui_url=lambda _: "https://example.test",
+        ),
+        raising=False,
+    )
     payload = await ban_panel.async_panel_payload(hass, entry)
     assert payload["settings"]["nabu_casa_mtls_supported"] is True
 

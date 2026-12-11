@@ -128,6 +128,10 @@
       "title": "Kontrola stanu IP Ban Manager wymaga uwagi",
       "description": "IP Ban Manager wykrył jeden lub więcej problemów konfiguracji, które mogą wpływać na zarządzanie blokadami na żywo:\n\n{issues}\n\nPo naprawie otwórz panel IP Ban Manager, aby odświeżyć kontrolę stanu."
     },
+    "link_certificate_setup": {
+      "title": "Dokończ konfigurację certyfikatów klienta Home Assistant Link",
+      "description": "Wyjątek Link jest włączony, ale dostęp zdalny nie wymaga certyfikatów klienta. Zarejestruj urządzenie i włącz ten wymóg w ustawieniach HTTP lub wyłącz wyjątek."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Żądanie nie powiodło się.",
       "description": "{issues}"

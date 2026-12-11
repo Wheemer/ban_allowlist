@@ -128,6 +128,10 @@
       "title": "Verificação de integridade do IP Ban Manager requer atenção",
       "description": "O IP Ban Manager encontrou um ou mais problemas de configuração que podem afetar a gestão de bloqueios em tempo real:\n\n{issues}\n\nApós corrigir, abra o painel IP Ban Manager para atualizar a verificação de integridade."
     },
+    "link_certificate_setup": {
+      "title": "Conclua a configuração dos certificados de cliente do Home Assistant Link",
+      "description": "A exceção Link está ativa, mas o acesso remoto não exige certificados de cliente. Registe um dispositivo e ative o requisito nas definições HTTP ou desative a exceção."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Pedido falhou.",
       "description": "{issues}"
