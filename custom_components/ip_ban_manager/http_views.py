@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 from collections import deque
 from ipaddress import ip_address
@@ -10,9 +11,10 @@ from time import monotonic
 from aiohttp.web import Request, Response
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.http.ban import KEY_BAN_MANAGER
-from homeassistant.components.http.const import KEY_HASS
+from homeassistant.components.http.const import KEY_HASS, KEY_HASS_REFRESH_TOKEN_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.http import current_request
 
 from .activity import async_clear_history
 from .audit import mutation_source, record_geoip_updated
@@ -31,9 +33,10 @@ from .const import (
     DOMAIN,
     SOURCE_PANEL,
 )
-from .entry_helpers import update_entry_options
+from .entry_helpers import entry_default_deny_enabled, update_entry_options
 from .geoip import async_download_geoip_database, async_warm_geoip_for_ip
 from .health import async_update_health_issue
+from .link_certificates import issue_link_certificate, link_certificate_setup_available
 from .live_settings import async_require_saved_settings
 from .metrics import metric_increment
 from .network_policy import (
@@ -49,6 +52,8 @@ from .nginx_proxy_manager import (
     async_disconnect_npm,
     async_enable_npm,
     async_select_npm_host,
+    async_set_npm_device_exception,
+    async_set_npm_mtls,
     async_sync_npm,
     entry_npm_config,
 )
@@ -61,6 +66,21 @@ from .notifications import (
     notification_action_response,
     silence_allowlisted_login_notifications,
 )
+from .npm_device_recognition import npm_device_is_enrolled
+from .npm_device_registry import (
+    NPM_DEVICE_EXPIRY,
+    NPM_DEVICE_SERIAL,
+    npm_device_inventory,
+    record_npm_device,
+    rename_npm_device,
+)
+from .npm_enrollment import npm_enrollment_record
+from .npm_mtls import (
+    KEY_NPM_MTLS,
+    npm_request_has_pinned_proxy,
+    npm_request_has_verified_client,
+)
+from .npm_wizard import NPM_LISTENER_PROOF
 from .panel import (
     async_panel_payload,
     async_panel_set_options,
@@ -229,6 +249,22 @@ async def async_handle_npm_region_authorize_get(
     if not expected or not hmac.compare_digest(supplied, expected):
         return Response(status=403)
 
+    probe = request.headers.get("X-IP-Ban-Manager-Listener-Probe")
+    if probe:
+        config = entry_npm_config(entry)
+        settings = config.get(KEY_NPM_MTLS)
+        if (
+            isinstance(settings, dict)
+            and config.get("enabled") is True
+            and settings.get("host_id") == config.get("proxy_host_id")
+            and settings.get("exception_enabled") is False
+            and settings.get("listener_probe") == probe
+            and npm_request_has_pinned_proxy(request, settings)
+        ):
+            hass.data[NPM_LISTENER_PROOF] = (probe, monotonic())
+            return Response(status=204, headers={"Cache-Control": "no-store"})
+        return Response(status=403)
+
     raw_client_ip = request.headers.get("X-IP-Ban-Manager-Client-IP", "")
     try:
         client_ip = _normalize_remote_addr(ip_address(raw_client_ip))
@@ -250,6 +286,7 @@ async def async_handle_npm_region_authorize_get(
         lookup.geoip_access_allowed,
         hass.http.app.get(KEY_GEOIP_READER),
         dict.__contains__(lookup, client_ip),
+        npm_request_has_verified_client(request),
     )
     cache = hass.data.setdefault(_NPM_REGION_AUTH_CACHE_KEY, {})
     cached = cache.get(client_ip)
@@ -290,7 +327,11 @@ async def async_handle_npm_region_authorize_get(
     ):
         metric_increment(hass, "npm_region_auth_throttled")
         return Response(status=403)
-    blocked = lookup.is_blocked(client_ip, allow_nabu_casa_exception=False)
+    request_token = current_request.set(request)
+    try:
+        blocked = lookup.is_blocked(client_ip, allow_nabu_casa_exception=False)
+    finally:
+        current_request.reset(request_token)
     if len(cache) >= _NPM_REGION_AUTH_CACHE_MAX_ENTRIES:
         expired = [
             address
@@ -413,6 +454,160 @@ async def async_handle_manage_post(
     download: dict[str, str] | None = None
 
     try:
+        if action == "npm_verify_device_certificate":
+            config = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+            settings = config.get(KEY_NPM_MTLS)
+            verified = npm_request_has_verified_client(request)
+            through_npm = isinstance(settings, dict) and npm_request_has_pinned_proxy(
+                request, settings
+            )
+            already_set_up = verified
+            login_id = request.get(KEY_HASS_REFRESH_TOKEN_ID)
+            if (
+                isinstance(login_id, str)
+                and isinstance(settings, dict)
+                and settings.get("host_id") == config.get("proxy_host_id")
+                and isinstance(setup_id := settings.get("listener_probe"), str)
+            ):
+                try:
+                    already_set_up = await hass.async_add_executor_job(
+                        npm_device_is_enrolled,
+                        hass.config.config_dir,
+                        user.id,
+                        login_id,
+                        setup_id,
+                        verified,
+                    )
+                    if verified:
+                        agent = request.headers.get("User-Agent", "")
+                        label = (
+                            "Android device"
+                            if "Android" in agent
+                            else (
+                                "iPhone"
+                                if "iPhone" in agent
+                                else "iPad" if "iPad" in agent else "Client device"
+                            )
+                        )
+                        await hass.async_add_executor_job(
+                            _record_verified_npm_device,
+                            hass.config.config_dir,
+                            setup_id,
+                            label,
+                            request.headers.get(NPM_DEVICE_SERIAL, ""),
+                            request.headers.get(NPM_DEVICE_EXPIRY, ""),
+                            agent,
+                            request.remote or "",
+                        )
+                except OSError as err:
+                    raise HomeAssistantError(
+                        "Could not remember this device's setup."
+                    ) from err
+            response = view.json(
+                {
+                    "ok": True,
+                    "verified": verified,
+                    "through_npm": through_npm,
+                    "already_set_up": already_set_up,
+                }
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        if action in {"npm_prepare_certificate", "npm_issue_device_certificate"}:
+            enrollment_id = data.get("enrollment_id")
+            if (
+                not isinstance(enrollment_id, str)
+                or len(enrollment_id) != 36
+                or any(char not in "0123456789abcdef-" for char in enrollment_id)
+            ):
+                raise HomeAssistantError(
+                    "Open the certificate wizard to start enrollment."
+                )
+            lock = hass.data.setdefault(
+                "ip_ban_manager_npm_enrollment_lock", asyncio.Lock()
+            )
+            async with lock:
+                config = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+                raw_settings = config.get(KEY_NPM_MTLS)
+                settings = raw_settings if isinstance(raw_settings, dict) else {}
+                host_id = config.get("proxy_host_id")
+                if not config.get("enabled") or type(host_id) is not int:
+                    raise HomeAssistantError("Connect Nginx Proxy Manager first.")
+                record_args = (hass.config.config_dir, host_id, user.id, enrollment_id)
+                credential = await hass.async_add_executor_job(
+                    npm_enrollment_record, *record_args
+                )
+                if credential is None:
+                    legacy = hass.data.get("ip_ban_manager_npm_enrollments", {}).get(
+                        (user.id, enrollment_id)
+                    )
+                    if legacy and settings.get("host_id") == host_id:
+                        credential = await hass.async_add_executor_job(
+                            npm_enrollment_record, *record_args, legacy[1]
+                        )
+                if credential is None and data.get("resume_only") is not True:
+                    if npm_request_has_verified_client(request):
+                        raise HomeAssistantError(
+                            "This connection already has a valid device certificate."
+                        )
+                    if action == "npm_prepare_certificate":
+                        async with configuration_transaction(hass):
+                            credential = await async_set_npm_mtls(
+                                hass, None, prepare_wizard=True
+                            )
+                    elif settings.get("host_id") == host_id and (
+                        settings.get("wizard_peer_ca") or settings.get("listener_probe")
+                    ):
+                        credential = await hass.async_add_executor_job(
+                            issue_link_certificate,
+                            hass.config.config_dir,
+                            f"npm_device_{host_id}",
+                            "NPM device",
+                        )
+                    else:
+                        raise HomeAssistantError(
+                            "Set up NPM client certificates first."
+                        )
+                    if credential:
+                        credential = await hass.async_add_executor_job(
+                            npm_enrollment_record, *record_args, credential
+                        )
+                        current = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+                        current_mtls = current.get(KEY_NPM_MTLS)
+                        if (
+                            credential
+                            and isinstance(current_mtls, dict)
+                            and isinstance(
+                                inventory_id := current_mtls.get("listener_probe"), str
+                            )
+                        ):
+                            await hass.async_add_executor_job(
+                                _record_downloaded_npm_device,
+                                hass.config.config_dir,
+                                inventory_id,
+                                credential,
+                            )
+            response = view.json(
+                credential if credential is not None else {"ok": True, "expired": True}
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        if action == "issue_link_certificate":
+            if not link_certificate_setup_available(hass):
+                raise HomeAssistantError(
+                    "Home Assistant Link remote access and client certificate support are required."
+                )
+            try:
+                credential = await hass.async_add_executor_job(
+                    issue_link_certificate, hass.config.config_dir
+                )
+            except (OSError, ValueError) as err:
+                raise HomeAssistantError(
+                    "Could not prepare Link certificates. Check the existing certificate files."
+                ) from err
+            response = view.json(credential)
+            response.headers["Cache-Control"] = "no-store"
+            return response
         if action == "add_allowlist":
             await async_add_allowlist_network(hass, value, SOURCE_PANEL)
         elif action == "remove_allowlist":
@@ -472,6 +667,110 @@ async def async_handle_manage_post(
             if origin is not None and not isinstance(origin, str):
                 raise HomeAssistantError("Home Assistant origin must be a URL string.")
             await async_enable_npm(hass, ha_origin=origin)
+        elif action == "npm_rename_device":
+            config = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+            settings = config.get(KEY_NPM_MTLS)
+            name = data.get("name")
+            if (
+                not isinstance(name, str)
+                or len(name.strip()) > 64
+                or not isinstance(settings, dict)
+                or not isinstance(setup_id := settings.get("listener_probe"), str)
+            ):
+                raise HomeAssistantError("Invalid device name.")
+            if not await hass.async_add_executor_job(
+                rename_npm_device,
+                hass.config.config_dir,
+                setup_id,
+                value.lower().lstrip("0"),
+                name.strip(),
+            ):
+                raise HomeAssistantError("This device certificate was not found.")
+        elif action == "npm_device_exception":
+            config = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+            settings = config.get(KEY_NPM_MTLS)
+            enabled = data.get("enabled")
+            if (
+                not isinstance(enabled, bool)
+                or not isinstance(settings, dict)
+                or not isinstance(setup_id := settings.get("listener_probe"), str)
+            ):
+                raise HomeAssistantError("Invalid device certificate settings.")
+            serial = value.lower().lstrip("0")
+            devices = await hass.async_add_executor_job(
+                npm_device_inventory, hass.config.config_dir, setup_id
+            )
+            if not any(device.get("serial") == serial for device in devices):
+                raise HomeAssistantError("This device certificate was not found.")
+            if not enabled and entry_default_deny_enabled(
+                request.app[KEY_CONFIG_ENTRY]
+            ):
+                lookup = getattr(
+                    request.app.get(KEY_BAN_MANAGER), "ip_bans_lookup", None
+                )
+                if (
+                    not isinstance(lookup, NetworkAwareBanLookup)
+                    or not request.remote
+                    or not _is_allowed(
+                        _normalize_remote_addr(ip_address(request.remote)),
+                        lookup.allowlist,
+                    )
+                ):
+                    raise HomeAssistantError(
+                        "Turn off this device's exception from an allowed IP."
+                    )
+            async with configuration_transaction(hass):
+                await async_set_npm_device_exception(hass, serial, enabled)
+        elif action == "npm_client_certificates":
+            cert_options = data.get("client_certificates")
+            config = entry_npm_config(request.app[KEY_CONFIG_ENTRY])
+            raw_existing = config.get(KEY_NPM_MTLS)
+            existing = raw_existing if isinstance(raw_existing, dict) else {}
+            if cert_options is not None and (nonce := existing.get("listener_probe")):
+                proof = hass.data.get(NPM_LISTENER_PROOF)
+                if (
+                    cert_options != {}
+                    or not proof
+                    or proof[0] != nonce
+                    or monotonic() - proof[1] > 60
+                ):
+                    raise HomeAssistantError(
+                        "Verify the separate HTTPS listener through the selected NPM host first."
+                    )
+            elif cert_options is not None and existing.get("wizard_peer_ca"):
+                from homeassistant.components.http.config import (  # type: ignore[import-not-found]
+                    async_get_and_load_store,
+                )
+
+                store = await async_get_and_load_store(hass)
+                if (
+                    cert_options != {}
+                    or store.pending is not None
+                    or getattr(hass.http, "ssl_peer_certificate", None)
+                    != existing["wizard_peer_ca"]
+                    or not npm_request_has_pinned_proxy(request, existing)
+                ):
+                    raise HomeAssistantError(
+                        "Confirm the TLS change in Home Assistant and enable the "
+                        "exception through the selected NPM proxy host."
+                    )
+            lookup = getattr(request.app.get(KEY_BAN_MANAGER), "ip_bans_lookup", None)
+            if (
+                isinstance(lookup, NetworkAwareBanLookup)
+                and lookup.default_deny_enabled
+                and npm_request_has_verified_client(request)
+                and request.remote
+                and not _is_allowed(
+                    _normalize_remote_addr(ip_address(request.remote)), lookup.allowlist
+                )
+            ):
+                raise HomeAssistantError(
+                    "Change NPM client certificate settings from an allowed IP "
+                    "to avoid blocking your current connection."
+                )
+            async with configuration_transaction(hass):
+                await async_set_npm_mtls(hass, cert_options)
+            hass.data.pop(NPM_LISTENER_PROOF, None)
         elif action == "npm_sync":
             await async_sync_npm(hass)
         elif action == "npm_disconnect":
@@ -508,6 +807,32 @@ async def async_handle_manage_post(
     if download is not None:
         payload["download"] = download
     return view.json(payload)
+
+
+def _record_verified_npm_device(
+    config_dir: str,
+    setup_id: str,
+    label: str,
+    serial: str,
+    expiry: str,
+    agent: str,
+    remote: str,
+) -> None:
+    record_npm_device(
+        config_dir,
+        setup_id,
+        label,
+        serial=serial,
+        expires=expiry,
+        agent=agent,
+        remote=remote,
+    )
+
+
+def _record_downloaded_npm_device(
+    config_dir: str, setup_id: str, credential: dict[str, str]
+) -> None:
+    record_npm_device(config_dir, setup_id, "", download=credential)
 
 
 class SilenceAllowlistedLoginNotificationsView(HomeAssistantView):

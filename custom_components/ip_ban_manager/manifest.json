@@ -2,6 +2,7 @@
   "domain": "ip_ban_manager",
   "name": "IP Ban Manager",
   "after_dependencies": [
+    "cloud",
     "hassio",
     "logbook",
     "recorder"
@@ -19,5 +20,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/Wheemer/ip-ban-manager/issues",
   "requirements": [],
-  "version": "1.11.7-1"
+  "version": "1.12.0"
 }

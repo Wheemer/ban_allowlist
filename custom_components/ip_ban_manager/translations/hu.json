@@ -128,6 +128,10 @@
       "title": "Az IP Ban Manager állapotellenőrzése figyelmet igényel",
       "description": "Az IP Ban Manager egy vagy több beállítási problémát talált, amelyek befolyásolhatják az élő tiltáskezelést:\n\n{issues}\n\nA javítás után nyissa meg az IP Ban Manager panelt az állapotellenőrzés frissítéséhez."
     },
+    "link_certificate_setup": {
+      "title": "Fejezze be a Home Assistant Link ügyféltanúsítványainak beállítását",
+      "description": "A Link-kivétel aktív, de a távoli hozzáféréshez nem kötelező ügyféltanúsítvány. Regisztráljon egy eszközt, és kapcsolja be a követelményt a HTTP-beállításokban, vagy kapcsolja ki a kivételt."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · A kérés sikertelen.",
       "description": "{issues}"

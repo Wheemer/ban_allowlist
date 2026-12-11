@@ -128,6 +128,10 @@
       "title": "IP Ban Manager 健康檢查需要關注",
       "description": "IP Ban Manager 發現一个或多个可能影響實時封鎖管理的設置問題：\n\n{issues}\n\n修複這些問題后，請打開 IP Ban Manager 面板以刷新健康檢查。"
     },
+    "link_certificate_setup": {
+      "title": "完成 Home Assistant Link 用戶端憑證設定",
+      "description": "Link 例外已啟用，但遠端存取尚未要求用戶端憑證。請註冊裝置並在 HTTP 設定中啟用憑證要求，或關閉此例外。"
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · 請求失敗。",
       "description": "{issues}"

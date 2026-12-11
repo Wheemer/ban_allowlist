@@ -128,6 +128,10 @@
       "title": "La comprovació de salut d'IP Ban Manager necessita atenció",
       "description": "IP Ban Manager ha trobat un o més problemes de configuració que poden afectar la gestió de bloquejos en directe:\n\n{issues}\n\nObriu el panell IP Ban Manager després de corregir-los per actualitzar la comprovació de salut."
     },
+    "link_certificate_setup": {
+      "title": "Completa la configuració dels certificats de client de Home Assistant Link",
+      "description": "L’excepció de Link està activa, però l’accés remot no exigeix certificats de client. Registra un dispositiu i activa el requisit a la configuració HTTP, o desactiva l’excepció."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · La sol·licitud ha fallat.",
       "description": "{issues}"

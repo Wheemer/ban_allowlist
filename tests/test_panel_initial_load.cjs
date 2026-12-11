@@ -21,6 +21,26 @@ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../cust
 });
 (async () => {
   const panel = new Panel();
+  const selectedNpm = panel._npmOptions({
+    configured: true, enabled: true, proxy_host_id: 7, external_hostname: "ha.example", hosts: [],
+    enrolled_devices: [{
+      label: "Android device", serial: "1234567890abcdef", expires: "2027-01-01T00:00:00Z",
+      last_seen: "2026-12-01T00:00:00Z", exception_enabled: true,
+    }],
+  });
+  assert.match(selectedNpm, /ha\.example/);
+  assert.doesNotMatch(selectedNpm, /<select|<details/);
+  assert.match(selectedNpm, /Enrolled devices/);
+  assert.match(selectedNpm, /Turn off exception/);
+  assert.doesNotMatch(panel._npmOptions({ configured: true, hosts: [] }), /<select/);
+  const linkControls = (available, defaultDeny) => panel._optionsSection({
+    nabu_casa_mtls_supported: available,
+    default_deny_enabled: defaultDeny,
+  });
+  assert.doesNotMatch(linkControls(false, true), /link-certificate-setup|nabu_casa_default_deny_exception/);
+  assert.match(linkControls(true, true), /link-certificate-setup/);
+  assert.match(linkControls(true, true), /nabu_casa_default_deny_exception/);
+  assert.doesNotMatch(linkControls(true, false), /nabu_casa_default_deny_exception/);
   panel._loaded = true;
   panel._isEditing = () => false;
   panel._renderSafely = () => {};

@@ -10,13 +10,47 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 import custom_components.ip_ban_manager as ipbm
 import custom_components.ip_ban_manager.health as health
 import custom_components.ip_ban_manager.legacy_migration as legacy
-from custom_components.ip_ban_manager.const import DOMAIN
+from custom_components.ip_ban_manager.const import (
+    CONF_DEFAULT_DENY_ENABLED,
+    CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION,
+    DOMAIN,
+)
 from custom_components.ip_ban_manager.storage_keys import (
     KEY_PANEL_REGISTERED,
     KEY_SETUP_IN_PROGRESS,
 )
 
 from .test_setup import setup_ip_ban_manager
+
+
+@pytest.mark.asyncio
+async def test_link_repair_clears_after_core_requires_client_certificates(
+    hass, monkeypatch
+):
+    """Clear the Link repair after Core starts requiring client certificates."""
+    await setup_ip_ban_manager(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            CONF_DEFAULT_DENY_ENABLED: True,
+            CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION: True,
+        },
+    )
+    await health.async_update_health_issue(hass)
+    registry = ir.async_get(hass)
+    issue_id = health.LINK_CERTIFICATE_SETUP_ISSUE_ID
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    monkeypatch.setattr(
+        type(hass.http),
+        "remote_ssl_peer_certificate",
+        "/ssl/link-ca.pem",
+        raising=False,
+    )
+    await health.async_update_health_issue(hass)
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 @pytest.mark.asyncio

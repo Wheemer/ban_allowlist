@@ -128,6 +128,10 @@
       "title": "IP-Ban-Manager-Integritätsprüfung erfordert Aufmerksamkeit",
       "description": "IP Ban Manager hat ein oder mehrere Setup-Probleme gefunden, die die Live-Sperrverwaltung beeinträchtigen können:\n\n{issues}\n\nÖffnen Sie nach der Behebung das IP-Ban-Manager-Panel, um die Integritätsprüfung zu aktualisieren."
     },
+    "link_certificate_setup": {
+      "title": "Einrichtung der Home Assistant Link-Clientzertifikate abschließen",
+      "description": "Die Link-Ausnahme ist aktiv, aber der Fernzugriff erfordert keine Clientzertifikate. Registriere ein Gerät und aktiviere die Anforderung in den HTTP-Einstellungen oder deaktiviere die Ausnahme."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · Anfrage fehlgeschlagen.",
       "description": "{issues}"

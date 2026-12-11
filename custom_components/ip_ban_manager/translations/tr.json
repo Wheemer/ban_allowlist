@@ -128,6 +128,10 @@
       "title": "IP Ban Manager sağlık kontrolü dikkat gerektiriyor",
       "description": "IP Ban Manager, canlı yasak yönetimini etkileyebilecek bir veya daha fazla kurulum sorunu buldu:\n\n{issues}\n\nBunları düzelttikten sonra sağlık kontrolünü yenilemek için IP Ban Manager panelini açın."
     },
+    "link_certificate_setup": {
+      "title": "Home Assistant Link istemci sertifikası kurulumunu tamamlayın",
+      "description": "Link istisnası etkin ancak uzaktan erişim istemci sertifikası gerektirmiyor. Bir cihaz kaydedip HTTP ayarlarında bu gereksinimi etkinleştirin ya da istisnayı kapatın."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · İstek başarısız.",
       "description": "{issues}"

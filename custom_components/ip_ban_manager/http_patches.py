@@ -28,6 +28,7 @@ from .audit import (
 )
 from .ban_lookup import (
     NetworkAwareBanLookup,
+    _current_request_has_verified_link_certificate,
     _is_allowed,
     _normalize_remote_addr,
     exact_ban_membership,
@@ -111,6 +112,7 @@ async def _async_handle_standard_wrong_login(request: Request) -> None:
     hass = request.app[KEY_HASS]
     remote_addr = _request_remote_ip(request)
     if remote_addr is not None:
+        lookup = getattr(request.app.get(KEY_BAN_MANAGER), "ip_bans_lookup", None)
         record_activity(
             hass,
             source="home_assistant",
@@ -119,6 +121,12 @@ async def _async_handle_standard_wrong_login(request: Request) -> None:
             path=str(getattr(request, "path", "") or ""),
             status=401,
             detail="Authentication failed",
+            verified_link=(
+                isinstance(lookup, NetworkAwareBanLookup)
+                and lookup.default_deny_enabled
+                and lookup.nabu_casa_default_deny_exception
+                and _current_request_has_verified_link_certificate()
+            ),
         )
     if remote_addr is not None:
         regional_threshold = regional_login_threshold_for_ip(hass, remote_addr)

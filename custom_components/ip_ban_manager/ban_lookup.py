@@ -20,6 +20,7 @@ from .blocked_request_log import (
     BLOCK_REASON_NETWORK,
     BLOCK_REASON_REGION,
 )
+from .npm_mtls import npm_request_has_verified_client
 
 IPAddress = IPv4Address | IPv6Address
 IPNetwork = IPv4Network | IPv6Network
@@ -98,6 +99,7 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
         self.callback_route_protection_enabled = callback_route_protection_enabled
         self.callback_path_is_protected = callback_path_is_protected
         self.blocked_request_observer = blocked_request_observer
+        self.companion_observer: Callable[[], None] | None = None
 
     def _blocked(self, remote_addr: IPAddress, reason: str) -> bool:
         """Report a managed rejection and return the lookup result."""
@@ -116,7 +118,10 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
 
     def __contains__(self, key: object) -> bool:
         """Apply the policy for the current Home Assistant request."""
-        return self.is_blocked(key)
+        blocked = self.is_blocked(key)
+        if not blocked and not _EXACT_BAN_MEMBERSHIP.get() and self.companion_observer:
+            self.companion_observer()
+        return blocked
 
     def is_blocked(
         self, key: object, *, allow_nabu_casa_exception: bool = True
@@ -161,6 +166,10 @@ class NetworkAwareBanLookup(dict[IPAddress, IpBan]):
         ):
             return False
 
+        if self.default_deny_enabled and npm_request_has_verified_client(
+            current_request.get()
+        ):
+            return False
         return (
             self._blocked(remote_addr, BLOCK_REASON_DEFAULT_DENY)
             if self.default_deny_enabled

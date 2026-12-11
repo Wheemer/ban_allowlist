@@ -7,14 +7,14 @@ import logging
 import re
 import secrets
 from collections.abc import Callable, Coroutine, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import wraps
 from ipaddress import IPv6Address, ip_address
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from aiohttp import ClientError, ClientResponse, ClientTimeout
+from aiohttp import ClientError, ClientResponse, ClientTimeout, FormData
 from homeassistant.components.http.ban import KEY_BAN_MANAGER
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_COMPONENT_LOADED
@@ -60,6 +60,21 @@ from .entry_helpers import (
     update_entry_options,
 )
 from .ip_utils import is_allowlist_hostname, parse_allowlist_network
+from .npm_device_registry import NPM_DEVICE_EXPIRY, NPM_DEVICE_SERIAL
+from .npm_mtls import (
+    KEY_NPM_MTLS,
+    NPM_MTLS_HEADER,
+    normalize_npm_mtls,
+    npm_client_ca_upload,
+    npm_mtls_tls_rules,
+    npm_mtls_upstream_rules,
+    selected_npm_mtls,
+)
+from .npm_wizard import (
+    NPM_LISTENER_PORT,
+    async_start_npm_listener,
+    create_npm_wizard_material,
+)
 from .region_rules import entry_public_region_settings
 from .runtime_options import entry_callback_route_protection_enabled
 from .storage_keys import KEY_CONFIG_ENTRY
@@ -243,6 +258,7 @@ class NpmProxyHost:
     advanced_config: str
     locations: tuple[str, ...] = ()
     forward_origin: str = ""
+    https_only: bool = False
 
     def panel_dict(self) -> dict[str, object]:
         """Return a non-sensitive panel representation."""
@@ -412,6 +428,7 @@ def _proxy_host(value: object) -> NpmProxyHost | None:
         enabled=bool(value.get("enabled", True)),
         advanced_config=str(value.get("advanced_config") or ""),
         forward_origin=_forward_origin(value),
+        https_only=bool(value.get("certificate_id") and value.get("ssl_forced")),
         locations=tuple(
             str(location.get("path") or "")
             for location in value.get("locations", []) or []
@@ -493,6 +510,9 @@ def npm_panel_status(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, objec
         "exact_match_host_id": _stored_int(config.get("exact_match_host_id")),
         "access_list_id": _stored_int(config.get("access_list_id")),
         "mirror_default_deny": bool(config.get("mirror_default_deny")),
+        "client_certificates": selected_npm_mtls(
+            config, _stored_int(config.get("proxy_host_id"))
+        ),
         "protect_all_domains": bool(config.get("protect_all_domains")),
         "managed_host_ids": sorted(_stored_host_ids(config.get("managed_host_ids"))),
         "token_expires": str(config.get("token_expires") or ""),
@@ -564,6 +584,51 @@ class NpmClient:
                     {"reauth_required": True, "last_error": str(err)}
                 )
             raise
+
+    async def upload_client_ca(
+        self, host_id: int, files: Mapping[str, bytes], *, purpose: str = "client CA"
+    ) -> int:
+        """Save public client trust in a separate certificate entry."""
+        created = await self._json(
+            "POST",
+            "nginx/certificates",
+            payload={
+                "provider": "other",
+                "nice_name": f"IP Ban Manager {purpose} (host {host_id})",
+            },
+        )
+        cert_id = _stored_int(created.get("id")) if isinstance(created, Mapping) else 0
+        if cert_id <= 0:
+            raise NpmConfigurationError(
+                "NPM did not return a client CA certificate ID."
+            )
+        form = FormData()
+        for field, contents in files.items():
+            form.add_field(field, contents, filename=f"{field}.pem")
+        try:
+            async with self._session.post(
+                f"{self.base_url}/api/nginx/certificates/{cert_id}/upload",
+                data=form,
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=NPM_REQUEST_TIMEOUT,
+                allow_redirects=False,
+            ) as response:
+                if 300 <= response.status < 400:
+                    raise NpmConfigurationError(
+                        "NPM redirected the certificate upload."
+                    )
+                await self._response_json(response)
+        except (HomeAssistantError, ClientError, TimeoutError) as err:
+            try:
+                await self._json("DELETE", f"nginx/certificates/{cert_id}")
+            except HomeAssistantError:
+                _LOGGER.warning(
+                    "Could not remove unused NPM certificate entry %s", cert_id
+                )
+            raise NpmConfigurationError(
+                "NPM could not save the client CA certificate."
+            ) from err
+        return cert_id
 
     @staticmethod
     async def _response_json(response: ClientResponse) -> object:
@@ -994,6 +1059,7 @@ async def async_connect_npm(
     _runtime(hass)["matches"] = [host.panel_dict() for host in matches]
     _runtime(hass)["hosts"] = [host.panel_dict() for host in parsed_hosts]
     selected_id = matches[0].host_id if len(matches) == 1 else 0
+    current.pop(KEY_NPM_MTLS, None)
     _persist_npm_config(
         hass,
         {
@@ -1046,6 +1112,8 @@ async def async_select_npm_host(hass: HomeAssistant, host_id_value: object) -> N
         raise HomeAssistantError(
             "That Nginx Proxy Manager proxy host no longer exists."
         )
+    if _stored_int(config.get("proxy_host_id")) != host_id:
+        config.pop(KEY_NPM_MTLS, None)
     _persist_npm_config(
         hass,
         {
@@ -1105,7 +1173,14 @@ def _ensure_region_auth_secret(config: Mapping[str, object]) -> dict[str, object
     return {**config, NPM_REGION_AUTH_SECRET_KEY: secrets.token_urlsafe(32)}
 
 
-def _region_auth_rules(config: Mapping[str, object], host: NpmProxyHost) -> list[str]:
+def _region_auth_rules(
+    config: Mapping[str, object],
+    host: NpmProxyHost,
+    *,
+    client_certificates: bool = False,
+    verification_variable: str = "$ssl_client_verify",
+    upstream_tls_rules: tuple[str, ...] = (),
+) -> list[str]:
     """Build the compact NPM gate used for public-region enforcement."""
     secret = str(config.get(NPM_REGION_AUTH_SECRET_KEY) or "").strip()
     if not secret or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", secret):
@@ -1127,6 +1202,127 @@ def _region_auth_rules(config: Mapping[str, object], host: NpmProxyHost) -> list
         '    proxy_set_header Content-Length "";',
         f'    proxy_set_header X-IP-Ban-Manager-Secret "{secret}";',
         "    proxy_set_header X-IP-Ban-Manager-Client-IP $remote_addr;",
+        '    proxy_set_header X-IP-Ban-Manager-Listener-Probe "";',
+        *(
+            (
+                "    proxy_set_header X-Forwarded-For $remote_addr;",
+                "    proxy_set_header X-Forwarded-Proto $scheme;",
+            )
+            if client_certificates
+            else ()
+        ),
+        (
+            f"    proxy_set_header {NPM_MTLS_HEADER} {verification_variable};"
+            if client_certificates
+            else f'    proxy_set_header {NPM_MTLS_HEADER} "";'
+        ),
+        *(f"    {rule}" for rule in upstream_tls_rules),
+        f"    proxy_pass {origin}{NPM_REGION_AUTH_PATH};",
+        "}",
+    ]
+
+
+def _wizard_listener_origin(host: NpmProxyHost) -> str:
+    """Keep the existing upstream address and change only scheme and port."""
+    hostname = urlsplit(normalize_ha_origin(host.forward_origin)).hostname
+    if not hostname:
+        raise NpmPreconditionError(
+            "The selected proxy host has no Home Assistant origin."
+        )
+    address = f"[{hostname}]" if ":" in hostname else hostname
+    return f"https://{address}:{NPM_LISTENER_PORT}"
+
+
+def npm_disabled_device_serials(config: Mapping[str, object]) -> set[str]:
+    """Return normalized certificate serials denied their remote exception."""
+    return {
+        serial
+        for serial in _stored_list(config.get("disabled_device_certificates"))
+        if isinstance(serial, str) and re.fullmatch(r"[0-9a-f]{1,40}", serial)
+    }
+
+
+def _npm_device_verification_rules(config: Mapping[str, object]) -> list[str]:
+    rules = ["set $ipbm_device_verified $ssl_client_verify;"]
+    for serial in sorted(npm_disabled_device_serials(config)):
+        rules.append(
+            f'if ($ssl_client_serial ~* "^0*{serial}$") {{ set $ipbm_device_verified NONE; }}'
+        )
+    return rules
+
+
+_NPM_DENY_ONLY_RULE = re.compile(
+    r"\s*if\s*\(\s*\$(?:remote_addr|realip_remote_addr)\s+"
+    r'(?:!?~\*?|!?=)\s+"(?:\\[^\r\n]|[^"\\\r\n])*"\s*\)\s*'
+    r"\{\s*return\s+403\s*;\s*\}"
+)
+
+
+def _npm_advanced_config_is_deny_only(config: str) -> bool:
+    """Allow only address guards that can reject, never grant or redirect."""
+    custom = "\n".join(
+        line
+        for line in _without_managed_config(config).splitlines()
+        if not line.lstrip().startswith("#")
+    ).strip()
+    offset = 0
+    while offset < len(custom):
+        match = _NPM_DENY_ONLY_RULE.match(custom, offset)
+        if match is None:
+            return False
+        offset = match.end()
+    return True
+
+
+def _validate_npm_mtls_host(
+    host: NpmProxyHost, *, conjunctive_access_lists: frozenset[int] = frozenset()
+) -> None:
+    """Do not override a host's own authorization or allow cleartext access."""
+    if (
+        not host.https_only
+        or host.locations
+        or (host.access_list_id and host.access_list_id not in conjunctive_access_lists)
+        or not _npm_advanced_config_is_deny_only(host.advanced_config)
+    ):
+        label = ", ".join(host.domain_names) or str(host.host_id)
+        raise NpmPreconditionError(
+            f"Client certificates cannot be enabled on {label}. "
+            "The host needs Force SSL and cannot have custom locations, "
+            "advanced rules other than address-based 403 denials, "
+            "or an incompatible NPM access list."
+        )
+
+
+async def _conjunctive_npm_access_lists(
+    client: NpmClient, hosts: list[NpmProxyHost]
+) -> frozenset[int]:
+    """Only keep ACLs that require both their rules and the managed auth gate."""
+    wanted = {host.access_list_id for host in hosts if host.access_list_id}
+    if not wanted:
+        return frozenset()
+    return frozenset(
+        acl_id
+        for row in await client.access_lists()
+        if isinstance(row, Mapping)
+        and (acl_id := _stored_int(row.get("id"))) in wanted
+        and row.get("satisfy_any") in (False, 0)
+    )
+
+
+def _wizard_listener_probe(
+    settings: Mapping[str, object], origin: str, secret: str
+) -> list[str]:
+    nonce = settings["listener_probe"]
+    return [
+        f"location = /_ipbm_npm_tls_{nonce} {{",
+        "    proxy_pass_request_body off;",
+        '    proxy_set_header Content-Length "";',
+        f'    proxy_set_header X-IP-Ban-Manager-Secret "{secret}";',
+        f'    proxy_set_header X-IP-Ban-Manager-Listener-Probe "{nonce}";',
+        "    proxy_set_header X-IP-Ban-Manager-Client-IP $remote_addr;",
+        "    proxy_set_header X-Forwarded-For $remote_addr;",
+        "    proxy_set_header X-Forwarded-Proto $scheme;",
+        *(f"    {rule}" for rule in npm_mtls_upstream_rules(settings, origin)),
         f"    proxy_pass {origin}{NPM_REGION_AUTH_PATH};",
         "}",
     ]
@@ -1451,8 +1647,21 @@ async def _reconcile_npm_policy(
     if enabled and selected_host is not None:
         default_deny = entry_default_deny_enabled(entry)
         region_settings = entry_public_region_settings(hass, entry)
+        mtls = selected_npm_mtls(config, selected_host_id)
+        if mtls and not selected_host.enabled:
+            raise NpmPreconditionError(
+                "Enable the selected Home Assistant proxy host before configuring client certificates."
+            )
         region_auth_rules = tuple(
-            _region_auth_rules(config, selected_host)
+            _region_auth_rules(
+                config,
+                selected_host,
+                upstream_tls_rules=(
+                    tuple(npm_mtls_upstream_rules(mtls, selected_host.forward_origin))
+                    if mtls and not mtls.get("listener_probe")
+                    else ()
+                ),
+            )
             if region_settings["public_region_enabled"]
             else ()
         )
@@ -1465,7 +1674,122 @@ async def _reconcile_npm_policy(
             raise HomeAssistantError(
                 "Nginx Proxy Manager has no active proxy hosts to protect."
             )
+        conjunctive_access_lists = (
+            await _conjunctive_npm_access_lists(
+                client, [host for host in targets if host.host_id != selected_host_id]
+            )
+            if mtls.get("listener_probe") and mtls.get("exception_enabled") is not False
+            else frozenset()
+        )
         for host in targets:
+            if (
+                mtls
+                and mtls.get("listener_probe")
+                and mtls.get("exception_enabled") is not False
+                and host.host_id != selected_host_id
+            ):
+                _validate_npm_mtls_host(
+                    host, conjunctive_access_lists=conjunctive_access_lists
+                )
+                listener_origin = _wizard_listener_origin(selected_host)
+                desired_rules[host.host_id] = [
+                    f"ssl_client_certificate {mtls['client_ca']};",
+                    "ssl_verify_client optional;",
+                    *_npm_device_verification_rules(config),
+                    f'more_clear_input_headers "{NPM_MTLS_HEADER}";',
+                    *_region_auth_rules(
+                        {**config, "ha_origin": listener_origin},
+                        host,
+                        client_certificates=True,
+                        verification_variable="$ipbm_device_verified",
+                        upstream_tls_rules=tuple(
+                            npm_mtls_upstream_rules(mtls, listener_origin)
+                        ),
+                    ),
+                ]
+                continue
+            if mtls and host.host_id == selected_host_id:
+                _validate_npm_mtls_host(host)
+                if (
+                    config.get("ha_origin")
+                    and normalize_ha_origin(config["ha_origin"]) != host.forward_origin
+                ):
+                    raise NpmPreconditionError(
+                        "Use the same Home Assistant origin for forwarding and authorization."
+                    )
+                if mtls.get("listener_probe"):
+                    listener_origin = _wizard_listener_origin(host)
+                    if mtls.get("exception_enabled") is False:
+                        desired_rules[host.host_id] = [
+                            *_policy_rules(
+                                hass,
+                                entry,
+                                default_deny,
+                                region_auth_rules=region_auth_rules,
+                            ),
+                            *_wizard_listener_probe(
+                                mtls,
+                                listener_origin,
+                                str(config[NPM_REGION_AUTH_SECRET_KEY]),
+                            ),
+                        ]
+                    else:
+                        desired_rules[host.host_id] = [
+                            "set $forward_scheme https;",
+                            f"set $port {NPM_LISTENER_PORT};",
+                            *_npm_device_verification_rules(config),
+                            *(
+                                rule.replace(
+                                    f"{NPM_MTLS_HEADER}: $ssl_client_verify",
+                                    f"{NPM_MTLS_HEADER}: $ipbm_device_verified",
+                                )
+                                for rule in npm_mtls_tls_rules(mtls, listener_origin)
+                            ),
+                            f'more_set_input_headers "{NPM_DEVICE_SERIAL}: $ssl_client_serial";',
+                            f'more_set_input_headers "{NPM_DEVICE_EXPIRY}: $ssl_client_v_end";',
+                            *_region_auth_rules(
+                                {**config, "ha_origin": listener_origin},
+                                replace(host, forward_origin=listener_origin),
+                                client_certificates=True,
+                                verification_variable="$ipbm_device_verified",
+                            ),
+                            *(
+                                _callback_location_rules(
+                                    [],
+                                    frozenset(hass.config.components),
+                                    region_auth_enabled=True,
+                                )
+                                if entry_callback_route_protection_enabled(entry)
+                                else []
+                            ),
+                        ]
+                    continue
+                if mtls.get("exception_enabled") is False:
+                    desired_rules[host.host_id] = [
+                        *npm_mtls_upstream_rules(mtls, host.forward_origin),
+                        f'more_clear_input_headers "{NPM_MTLS_HEADER}";',
+                        *_policy_rules(
+                            hass,
+                            entry,
+                            default_deny,
+                            region_auth_rules=region_auth_rules,
+                        ),
+                    ]
+                    continue
+                desired_rules[host.host_id] = [
+                    *npm_mtls_tls_rules(mtls, host.forward_origin),
+                    *_region_auth_rules(config, host, client_certificates=True),
+                    *(
+                        _callback_location_rules(
+                            [],
+                            frozenset(hass.config.components),
+                            region_auth_enabled=True,
+                        )
+                        if entry_callback_route_protection_enabled(entry)
+                        else []
+                    ),
+                ]
+                continue
             desired_rules[host.host_id] = _policy_rules(
                 hass,
                 entry,
@@ -1549,6 +1873,174 @@ async def async_enable_npm(
 
 
 @_serialized_policy
+async def async_set_npm_mtls(
+    hass: HomeAssistant, value: object, *, prepare_wizard: bool = False
+) -> dict[str, str] | None:
+    """Reconcile the selected host before persisting the certificate exception."""
+    entry = _config_entry(hass)
+    config = entry_npm_config(entry)
+    host_id = _stored_int(config.get("proxy_host_id"))
+    if not config.get("enabled") or not host_id:
+        raise NpmPreconditionError(
+            "Enable NPM edge protection on the Home Assistant host first."
+        )
+    current = selected_npm_mtls(config, host_id)
+    client = NpmClient(
+        hass, str(config.get("base_url") or ""), str(config.get("token") or "")
+    )
+    enrollment = None
+    if prepare_wizard:
+        if current or not client.base_url.startswith("https://"):
+            raise NpmPreconditionError(
+                "The wizard requires verified HTTPS for the NPM admin API and "
+                "a proxy host without existing client certificate settings."
+            )
+        hosts = [
+            host for item in await client.proxy_hosts() if (host := _proxy_host(item))
+        ]
+        selected = next((host for host in hosts if host.host_id == host_id), None)
+        if selected is None or not selected.enabled:
+            raise NpmPreconditionError("Select an enabled Home Assistant proxy host.")
+        targets = (
+            [host for host in hosts if host.enabled]
+            if config.get("protect_all_domains")
+            else [selected]
+        )
+        conjunctive_access_lists = await _conjunctive_npm_access_lists(
+            client, [host for host in targets if host.host_id != host_id]
+        )
+        for host in targets:
+            if host.enabled:
+                _validate_npm_mtls_host(
+                    host,
+                    conjunctive_access_lists=(
+                        conjunctive_access_lists
+                        if host.host_id != host_id
+                        else frozenset()
+                    ),
+                )
+        try:
+            device, fingerprint, device_files, proxy_files, server_files = (
+                await hass.async_add_executor_job(
+                    create_npm_wizard_material,
+                    hass.config.config_dir,
+                    host_id,
+                )
+            )
+        except (OSError, ValueError) as err:
+            raise NpmPreconditionError(
+                "Could not prepare the NPM certificate files."
+            ) from err
+        device_id = await client.upload_client_ca(host_id, device_files)
+        proxy_id = await client.upload_client_ca(
+            host_id, proxy_files, purpose="upstream identity"
+        )
+        trust_id = await client.upload_client_ca(
+            host_id, server_files, purpose="upstream trust"
+        )
+        await async_start_npm_listener(hass, host_id)
+        nonce = secrets.token_hex(24)
+        config[KEY_NPM_MTLS] = {
+            "host_id": host_id,
+            "exception_enabled": False,
+            "client_ca_id": device_id,
+            "client_ca": f"/data/custom_ssl/npm-{device_id}/fullchain.pem",
+            "upstream_ca": f"/data/custom_ssl/npm-{trust_id}/fullchain.pem",
+            "proxy_certificate": f"/data/custom_ssl/npm-{proxy_id}/fullchain.pem",
+            "proxy_key": f"/data/custom_ssl/npm-{proxy_id}/privkey.pem",
+            "proxy_fingerprint": fingerprint,
+            "listener_probe": nonce,
+        }
+        enrollment = {**device, "probe_path": f"/_ipbm_npm_tls_{nonce}"}
+    elif value is None:
+        if not current or current.get("exception_enabled") is False:
+            return None
+        config[KEY_NPM_MTLS] = {**current, "exception_enabled": False}
+    else:
+        if not isinstance(value, Mapping):
+            raise NpmPreconditionError("Client certificate settings must be an object.")
+        pem = value.get("client_ca_pem")
+        if pem is not None and not isinstance(pem, str):
+            raise NpmPreconditionError("The client CA must be PEM text.")
+        settings = normalize_npm_mtls(
+            {
+                **current,
+                **value,
+                "client_ca": (
+                    "/pending.pem"
+                    if pem
+                    else value.get("client_ca") or current.get("client_ca")
+                ),
+            },
+            host_id,
+        )
+        if pem:
+            files = await hass.async_add_executor_job(npm_client_ca_upload, pem)
+            ca_id = await client.upload_client_ca(host_id, files)
+            settings.update(
+                client_ca=f"/data/custom_ssl/npm-{ca_id}/fullchain.pem",
+                client_ca_id=ca_id,
+            )
+        config[KEY_NPM_MTLS] = {
+            **settings,
+            "exception_enabled": True,
+            **(
+                {"wizard_peer_ca": current["wizard_peer_ca"]}
+                if current.get("wizard_peer_ca")
+                else {}
+            ),
+        }
+    config = _ensure_region_auth_secret(config)
+    hosts = [host for item in await client.proxy_hosts() if (host := _proxy_host(item))]
+    config["managed_host_ids"] = await _reconcile_npm_policy(
+        hass,
+        entry,
+        config,
+        client,
+        hosts,
+        enabled=True,
+        protect_all_domains=bool(config.get("protect_all_domains")),
+    )
+    _persist_npm_config(hass, config)
+    return enrollment
+
+
+@_serialized_policy
+async def async_set_npm_device_exception(
+    hass: HomeAssistant, serial: str, enabled: bool
+) -> None:
+    """Change only one certificate's eligibility for the default-deny exception."""
+    if not re.fullmatch(r"[0-9a-f]{1,40}", serial):
+        raise NpmPreconditionError("Invalid device certificate.")
+    entry = _config_entry(hass)
+    config = entry_npm_config(entry)
+    host_id = _stored_int(config.get("proxy_host_id"))
+    settings = selected_npm_mtls(config, host_id)
+    if not config.get("enabled") or not settings.get("listener_probe"):
+        raise NpmPreconditionError("Set up NPM client certificates first.")
+    disabled = npm_disabled_device_serials(config)
+    if enabled:
+        disabled.discard(serial)
+    else:
+        disabled.add(serial)
+    config["disabled_device_certificates"] = sorted(disabled)
+    client = NpmClient(
+        hass, str(config.get("base_url") or ""), str(config.get("token") or "")
+    )
+    hosts = [host for item in await client.proxy_hosts() if (host := _proxy_host(item))]
+    config["managed_host_ids"] = await _reconcile_npm_policy(
+        hass,
+        entry,
+        config,
+        client,
+        hosts,
+        enabled=True,
+        protect_all_domains=bool(config.get("protect_all_domains")),
+    )
+    _persist_npm_config(hass, config)
+
+
+@_serialized_policy
 async def async_sync_npm(hass: HomeAssistant) -> None:
     """Synchronize current IP/network rules to the selected proxy host."""
     entry = _config_entry(hass)
@@ -1565,6 +2057,7 @@ async def async_sync_npm(hass: HomeAssistant) -> None:
     refreshed = await client.refresh_token()
     _clear_sync_failure(hass, origin="token")
     hosts = [host for item in await client.proxy_hosts() if (host := _proxy_host(item))]
+    _runtime(hass)["hosts"] = [host.panel_dict() for host in hosts]
     mirror_default_deny = entry_default_deny_enabled(entry)
     protect_all_domains = bool(config.get("protect_all_domains"))
     config = {

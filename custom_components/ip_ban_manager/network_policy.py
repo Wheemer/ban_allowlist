@@ -30,6 +30,8 @@ from .ban_lookup import (
 )
 from .ban_ops import ban_manager
 from .blocked_request_log import clear_blocked_request_log_state, log_blocked_request
+from .companion_name import companion_name_observer
+from .configuration_transaction import configuration_transaction
 from .const import (
     ALLOWED_REGION_ANYWHERE,
     ATTR_NETWORK,
@@ -334,6 +336,7 @@ def apply_blocked_networks(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
         lookup.callback_path_is_protected = callback_path_is_protected
         lookup.blocked_request_observer = blocked_request_observer
+        lookup.companion_observer = companion_name_observer(hass, entry)
         return
 
     ban_manager_.ip_bans_lookup = NetworkAwareBanLookup(
@@ -351,6 +354,9 @@ def apply_blocked_networks(hass: HomeAssistant, entry: ConfigEntry) -> None:
         nabu_casa_default_deny_exception=(
             entry.options.get(CONF_NABU_CASA_DEFAULT_DENY_EXCEPTION) is True
         ),
+    )
+    ban_manager_.ip_bans_lookup.companion_observer = companion_name_observer(
+        hass, entry
     )
 
 
@@ -484,51 +490,54 @@ async def async_add_allowlist_network(
             translation_placeholders={ATTR_NETWORK: str(network)},
         )
 
-    banned_ips = ban_manager(hass).ip_bans_lookup
-    if network is not None and any(banned_ip in network for banned_ip in banned_ips):
-        message = (
-            "An allowlist network cannot include an exact banned IP. "
-            "Remove the ban first and try again."
-        )
-        if source == SOURCE_PANEL:
-            raise HomeAssistantError(message)
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="network_contains_banned_ip",
-            translation_placeholders={ATTR_NETWORK: str(network)},
-        )
+    async with configuration_transaction(hass):
+        banned_ips = ban_manager(hass).ip_bans_lookup
+        if network is not None and any(
+            banned_ip in network for banned_ip in banned_ips
+        ):
+            message = (
+                "An allowlist network cannot include an exact banned IP. "
+                "Remove the ban first and try again."
+            )
+            if source == SOURCE_PANEL:
+                raise HomeAssistantError(message)
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="network_contains_banned_ip",
+                translation_placeholders={ATTR_NETWORK: str(network)},
+            )
 
-    current = current_allowlist_strings(hass)
-    normalized_network = normalized_entry if network is None else str(network)
-    if network is None:
-        already_present = any(
-            is_allowlist_hostname(current_network)
-            and normalize_allowlist_entry(current_network) == normalized_network
-            for current_network in current
-        )
-    else:
-        already_present = any(
-            not is_allowlist_hostname(current_network)
-            and parse_allowlist_network(current_network) == network
-            for current_network in current
-        )
-    if already_present:
-        return
+        current = current_allowlist_strings(hass)
+        normalized_network = normalized_entry if network is None else str(network)
+        if network is None:
+            already_present = any(
+                is_allowlist_hostname(current_network)
+                and normalize_allowlist_entry(current_network) == normalized_network
+                for current_network in current
+            )
+        else:
+            already_present = any(
+                not is_allowlist_hostname(current_network)
+                and parse_allowlist_network(current_network) == network
+                for current_network in current
+            )
+        if already_present:
+            return
 
-    updated = [*current, normalized_network]
-    try:
-        await async_validate_panel_network_safety(
-            hass,
-            updated,
-            current_blocked_network_strings(hass),
-            bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
-        )
-    except HomeAssistantError as err:
-        if source == SOURCE_PANEL:
-            raise
-        raise ServiceValidationError(str(err)) from err
-    update_allowlist_entry(hass, updated, meta_source=source)
-    await async_refresh_dns_allowlist(hass)
+        updated = [*current, normalized_network]
+        try:
+            await async_validate_panel_network_safety(
+                hass,
+                updated,
+                current_blocked_network_strings(hass),
+                bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
+            )
+        except HomeAssistantError as err:
+            if source == SOURCE_PANEL:
+                raise
+            raise ServiceValidationError(str(err)) from err
+        update_allowlist_entry(hass, updated, meta_source=source)
+        await async_refresh_dns_allowlist(hass)
     record_allowlist_network_added(hass, normalized_network, source)
 
 
@@ -549,37 +558,38 @@ async def async_remove_allowlist_network(
             translation_placeholders={ATTR_NETWORK: network_value},
         ) from err
 
-    current = current_allowlist_strings(hass)
-    if is_allowlist_hostname(normalized_entry):
-        remaining_networks = [
-            current_network
-            for current_network in current
-            if normalize_allowlist_entry(current_network) != normalized_entry
-        ]
-    else:
-        network = parse_allowlist_network(normalized_entry)
-        remaining_networks = [
-            current_network
-            for current_network in current
-            if is_allowlist_hostname(current_network)
-            or parse_allowlist_network(current_network) != network
-        ]
-    if len(remaining_networks) == len(current):
-        return
+    async with configuration_transaction(hass):
+        current = current_allowlist_strings(hass)
+        if is_allowlist_hostname(normalized_entry):
+            remaining_networks = [
+                current_network
+                for current_network in current
+                if normalize_allowlist_entry(current_network) != normalized_entry
+            ]
+        else:
+            network = parse_allowlist_network(normalized_entry)
+            remaining_networks = [
+                current_network
+                for current_network in current
+                if is_allowlist_hostname(current_network)
+                or parse_allowlist_network(current_network) != network
+            ]
+        if len(remaining_networks) == len(current):
+            return
 
-    try:
-        await async_validate_panel_network_safety(
-            hass,
-            remaining_networks,
-            current_blocked_network_strings(hass),
-            bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
-        )
-    except HomeAssistantError as err:
-        if source == SOURCE_PANEL:
-            raise
-        raise ServiceValidationError(str(err)) from err
-    update_allowlist_entry(hass, remaining_networks)
-    await async_refresh_dns_allowlist(hass)
+        try:
+            await async_validate_panel_network_safety(
+                hass,
+                remaining_networks,
+                current_blocked_network_strings(hass),
+                bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
+            )
+        except HomeAssistantError as err:
+            if source == SOURCE_PANEL:
+                raise
+            raise ServiceValidationError(str(err)) from err
+        update_allowlist_entry(hass, remaining_networks)
+        await async_refresh_dns_allowlist(hass)
     record_allowlist_network_removed(hass, normalized_entry, source)
 
 
@@ -604,27 +614,28 @@ async def async_add_blocked_network(
             raise HomeAssistantError(message)
         raise ServiceValidationError(message)
 
-    current = current_blocked_network_strings(hass)
-    normalized_network = str(network)
-    current_networks = {
-        parse_allowlist_network(current_network) for current_network in current
-    }
-    if network in current_networks:
-        return
+    async with configuration_transaction(hass):
+        current = current_blocked_network_strings(hass)
+        normalized_network = str(network)
+        current_networks = {
+            parse_allowlist_network(current_network) for current_network in current
+        }
+        if network in current_networks:
+            return
 
-    updated = [*current, normalized_network]
-    try:
-        await async_validate_panel_network_safety(
-            hass,
-            current_allowlist_strings(hass),
-            updated,
-            bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
-        )
-    except HomeAssistantError as err:
-        if source == SOURCE_PANEL:
-            raise
-        raise ServiceValidationError(str(err)) from err
-    update_blocked_networks_entry(hass, updated, meta_source=source)
+        updated = [*current, normalized_network]
+        try:
+            await async_validate_panel_network_safety(
+                hass,
+                current_allowlist_strings(hass),
+                updated,
+                bool(hass.http.app.get(KEY_DEFAULT_DENY, False)),
+            )
+        except HomeAssistantError as err:
+            if source == SOURCE_PANEL:
+                raise
+            raise ServiceValidationError(str(err)) from err
+        update_blocked_networks_entry(hass, updated, meta_source=source)
     record_blocked_network_added(hass, normalized_network, source)
 
 
@@ -643,14 +654,15 @@ async def async_remove_blocked_network(
             translation_placeholders={ATTR_NETWORK: network_value},
         ) from err
 
-    current = current_blocked_network_strings(hass)
-    remaining_networks = [
-        current_network
-        for current_network in current
-        if parse_allowlist_network(current_network) != network
-    ]
-    if len(remaining_networks) == len(current):
-        return
+    async with configuration_transaction(hass):
+        current = current_blocked_network_strings(hass)
+        remaining_networks = [
+            current_network
+            for current_network in current
+            if parse_allowlist_network(current_network) != network
+        ]
+        if len(remaining_networks) == len(current):
+            return
 
-    update_blocked_networks_entry(hass, remaining_networks)
+        update_blocked_networks_entry(hass, remaining_networks)
     record_blocked_network_removed(hass, str(network), source)

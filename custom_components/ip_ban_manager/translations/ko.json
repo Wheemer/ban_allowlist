@@ -128,6 +128,10 @@
       "title": "IP Ban Manager 상태 점검에 주의 필요",
       "description": "IP Ban Manager가 실시간 차단 관리에 영향을 줄 수 있는 하나 이상의 설정 문제를 발견했습니다:\n\n{issues}\n\n수정한 후 IP Ban Manager 패널을 열어 상태 점검을 새로 고치세요."
     },
+    "link_certificate_setup": {
+      "title": "Home Assistant Link 클라이언트 인증서 설정 완료",
+      "description": "Link 예외가 활성화되어 있지만 원격 액세스에 클라이언트 인증서가 필요하지 않습니다. 기기를 등록하고 HTTP 설정에서 인증서 요구 사항을 켜거나 예외를 끄세요."
+    },
     "npm_sync_failed": {
       "title": "Nginx Proxy Manager · 요청에 실패했습니다.",
       "description": "{issues}"

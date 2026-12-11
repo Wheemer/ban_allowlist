@@ -158,3 +158,75 @@ async def test_legacy_settings_move_preserves_restrictions(
     assert not legacy.exists()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert manual.read_text(encoding="utf-8") == "manual backup"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("list_type", ["allowlist", "blocked"])
+@pytest.mark.parametrize("operation", ["add", "remove"])
+async def test_failed_network_write_rolls_back_live_policy(
+    hass, monkeypatch, list_type, operation
+):
+    """Keep options, disk, and enforcement unchanged after a write failure."""
+    from ipaddress import ip_address
+
+    from homeassistant.components.http.ban import KEY_BAN_MANAGER
+
+    from custom_components.ip_ban_manager import live_settings, network_policy
+
+    await setup_ip_ban_manager(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    value = "8.8.4.4"
+    add = getattr(network_policy, f"async_add_{list_type}_network")
+    remove = getattr(network_policy, f"async_remove_{list_type}_network")
+    if operation == "remove":
+        await add(hass, value)
+    before = dict(entry.options)
+    before_file = settings_path(hass).read_bytes()
+    lookup = hass.http.app[KEY_BAN_MANAGER].ip_bans_lookup
+    before_policy = (lookup.allowlist, lookup.blocked_networks)
+    before_blocked = ip_address(value) in lookup
+
+    def fail_write(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(live_settings, "atomic_write_text", fail_write)
+    with pytest.raises(HomeAssistantError, match="Could not save"):
+        await (add if operation == "add" else remove)(hass, value)
+
+    assert entry.options == before
+    assert settings_path(hass).read_bytes() == before_file
+    assert (lookup.allowlist, lookup.blocked_networks) == before_policy
+    assert (ip_address(value) in lookup) == before_blocked
+
+
+@pytest.mark.asyncio
+async def test_concurrent_allowlist_edits_preserve_both_updates(hass, monkeypatch):
+    """Do not let the second edit read a stale copy while the first validates."""
+    import asyncio
+
+    from custom_components.ip_ban_manager import network_policy
+
+    await setup_ip_ban_manager(hass)
+    entered, release = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def validate(*_args):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            entered.set()
+            await release.wait()
+
+    monkeypatch.setattr(network_policy, "async_validate_panel_network_safety", validate)
+    async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+        tasks.create_task(network_policy.async_add_allowlist_network(hass, "8.8.4.4"))
+        await entered.wait()
+        tasks.create_task(network_policy.async_add_allowlist_network(hass, "1.1.1.1"))
+        await asyncio.sleep(0)
+        assert calls == 1
+        release.set()
+
+    expected = {"8.8.4.4/32", "1.1.1.1/32"}
+    assert expected <= set(network_policy.current_allowlist_strings(hass))
+    persisted = json.loads(settings_path(hass).read_text())
+    assert expected <= set(persisted["options"][CONF_IP_ADDRESSES])

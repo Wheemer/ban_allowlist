@@ -66,6 +66,7 @@ class IPBanManagerPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._closeNpmCertificateWizard();
     window.clearTimeout(this._numericSaveTimer);
     if (this._numericSaveQueue?.size) this._flushNumericSaves();
     window.clearTimeout(this._tooltipHideTimer);
@@ -842,6 +843,7 @@ class IPBanManagerPanel extends HTMLElement {
       npm_select_host: "Proxy host selected.",
       npm_sync: "Nginx Proxy Manager rules synchronized.",
       npm_disconnect: "Nginx Proxy Manager disconnected.",
+      npm_client_certificates: "NPM client certificate settings saved.",
     };
     if (!this._actionChanged(action, before, after, extra)) {
       return this._t("success.no_changes");
@@ -1226,6 +1228,14 @@ class IPBanManagerPanel extends HTMLElement {
           margin-top: 12px;
         }
         .npm-action-row-connect { justify-content: flex-end; }
+        .npm-device-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+        .npm-device-row {
+          display: flex; flex-wrap: wrap; align-items: center;
+          justify-content: space-between; gap: 10px 16px;
+          padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px;
+        }
+        .npm-device-details { flex: 1 1 230px; min-width: 0; overflow-wrap: anywhere; }
+        .npm-device-action { flex: 0 0 auto; }
         .npm-action-row-apply { justify-content: flex-end; }
         .npm-disconnect-row {
           display: flex;
@@ -2150,9 +2160,11 @@ class IPBanManagerPanel extends HTMLElement {
       `;
     }
 
-    const hosts = npm.hosts || [];
-    const selected = hosts.find((host) => Number(host.id) === Number(npm.proxy_host_id));
-    const selectedLabel = selected ? (selected.domain_names || []).join(", ") : "";
+    const hosts = (npm.hosts || []).filter((host) => Number(host.id) > 0 && host.domain_names?.length);
+    const selectedId = Number(npm.proxy_host_id);
+    const selected = hosts.find((host) => Number(host.id) === selectedId);
+    const selectedLabel = selected ? selected.domain_names.join(", ")
+      : selectedId && !hosts.length ? npm.external_hostname || `Proxy host #${selectedId}` : "";
     const lastSync = npm.last_sync ? this._formatDate(npm.last_sync) : "";
     const connectionDetails = [
       npm.base_url || "",
@@ -2170,11 +2182,11 @@ class IPBanManagerPanel extends HTMLElement {
           <div class="npm-details">
             <strong><ha-icon icon="${npm.last_error ? "mdi:alert-circle-outline" : "mdi:link-variant"}" class="${npm.last_error ? "warning" : ""}" aria-hidden="true"></ha-icon>${selectedLabel ? this._escape(selectedLabel) : this._t("npm.connected_short")}</strong>
             ${connectionDetails ? `<small>${this._escape(connectionDetails)}</small>` : ""}
-            ${selectedLabel ? "" : `<span>${this._t("npm.no_exact_match")}</span>`}
+            ${selectedLabel ? "" : `<span>${hosts.length ? this._t("npm.no_exact_match") : "No proxy hosts are available to select."}</span>`}
             ${npm.last_error ? `<div class="error" role="alert">${this._escape(npm.last_error)}</div>` : ""}
           </div>
           <div class="npm-controls">
-            ${!selectedLabel ? `
+            ${!selectedLabel && hosts.length ? `
               <div class="npm-select-row">
                 <select id="npm-host" aria-label="${this._t("npm.select_host")}"><option value="">${this._t("npm.select_host")}</option>${hostOptions}</select>
                 <button id="npm-select" ${this._busy ? "disabled" : ""}>${this._t("npm.select")}</button>
@@ -2201,12 +2213,37 @@ class IPBanManagerPanel extends HTMLElement {
             ` : ""}
           </div>
           </div>
+          ${npm.enabled ? this._renderNpmClientCertificates(npm.client_certificates || {}) : ""}
           <div class="npm-disconnect-row">
             <button class="danger" id="npm-disconnect" data-confirm="${this._escape(this._t("npm.disconnect_confirm"))}" ${this._busy ? "disabled" : ""}>${this._t("npm.disconnect")}</button>
           </div>
+          ${this._renderNpmEnrolledDevices(npm.enrolled_devices)}
         </div>
       </div>
     `;
+  }
+
+  _renderNpmEnrolledDevices(devices) {
+    if (!Array.isArray(devices)) return "";
+    return `<section class="subsection" aria-label="Enrolled devices">
+      <h3>Enrolled devices</h3>
+      ${devices.length ? `<ul class="npm-device-list">${devices.map(device => `<li class="npm-device-row">
+        <div class="npm-device-details">
+        <strong>${this._escape(device.display_name || device.model || device.label || "Unconfirmed device")}</strong>
+        ${device.display_name || device.platform || device.last_ip ? `<div class="meta">
+          ${[device.display_name && device.model && device.display_name !== device.model ? device.model : "", device.platform, device.last_ip ? `Last verified IP: ${device.last_ip}` : ""].filter(Boolean).map(item => this._escape(item)).join(" · ")}
+        </div>` : ""}
+        <div class="meta">${device.last_seen ? `Verified ${this._escape(this._formatDate(device.last_seen))}` : "Downloaded, not verified"}
+          · Certificate <code title="${this._escape(device.serial)}">${this._escape(device.serial.slice(-12))}</code>
+          · Expires ${this._escape(this._formatDate(device.expires))}
+        </div>
+        </div>
+        <button type="button" class="npm-device-action" data-npm-device-serial="${this._escape(device.serial)}"
+          data-npm-device-enable="${device.exception_enabled ? "false" : "true"}" ${this._busy ? "disabled" : ""}>
+          ${device.exception_enabled ? "Turn off exception" : "Turn on exception"}
+        </button>
+      </li>`).join("")}</ul>` : '<p class="hint">No enrolled devices recorded yet.</p>'}
+    </section>`;
   }
 
   _allowedRegionSection(settings) {
@@ -2253,6 +2290,7 @@ class IPBanManagerPanel extends HTMLElement {
             ${this._checkbox("allowlisted_logins_can_ban", this._t("settings.allowlisted_logins_can_ban"), this._t("settings.allowlisted_logins_can_ban_hint"), settings.allowlisted_logins_can_ban, true)}
             ${this._checkbox("default_deny_enabled", this._t("settings.default_deny_enabled"), this._t("settings.default_deny_enabled_hint"), settings.default_deny_enabled, true)}
             ${settings.default_deny_enabled && settings.nabu_casa_mtls_supported ? this._checkbox("nabu_casa_default_deny_exception", this._t("settings.nabu_casa_default_deny_exception"), this._t("settings.nabu_casa_default_deny_exception_hint"), settings.nabu_casa_default_deny_exception, true) : ""}
+            ${settings.nabu_casa_mtls_supported ? '<button id="link-certificate-setup" type="button">Set up Link client certificate</button>' : ""}
           </div>
         </div>
       </section>
@@ -2455,6 +2493,15 @@ class IPBanManagerPanel extends HTMLElement {
     `;
   }
 
+  _renderNpmClientCertificates(certificates) {
+    return `
+      <div class="subsection">
+        <h3>NPM client certificates (mTLS)</h3>
+          ${!certificates.host_id || certificates.listener_probe ? '<div id="npm-certificate-setup-content"></div>' : ""}
+      </div>
+    `;
+  }
+
   _checkbox(key, label, description, checked, risky = false) {
     return `
       <label class="check ${risky ? "risky" : ""}">
@@ -2620,6 +2667,22 @@ class IPBanManagerPanel extends HTMLElement {
       const control = root.getElementById(id);
       control?.addEventListener("change", () => this._saveToggle(control, key, Boolean(this._data?.nginx_proxy_manager?.[field]), warningKey ? this._t(warningKey) : ""));
     }
+    root.getElementById("link-certificate-setup")?.addEventListener("click", () => this._openLinkCertificateSetup());
+    const wizardMount = root.getElementById("npm-certificate-setup-content");
+    if (wizardMount) {
+      if (this._npmCertificatePane) {
+        wizardMount.append(this._npmCertificatePane);
+      } else {
+        this._mountNpmCertificateSetup(wizardMount);
+      }
+    }
+    root.querySelectorAll("[data-npm-device-serial]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const enabled = button.dataset.npmDeviceEnable === "true";
+        if (!enabled && !await this._confirm("Turn off this device's exception? It will need an allowed IP when default deny is on.")) return;
+        await this._post("npm_device_exception", { value: button.dataset.npmDeviceSerial, enabled });
+      });
+    });
     const npmDisconnect = root.getElementById("npm-disconnect");
     if (npmDisconnect) {
       npmDisconnect.addEventListener("click", async () => {
@@ -2852,6 +2915,229 @@ class IPBanManagerPanel extends HTMLElement {
       .map(([entityId, state]) => `${entityId}:${state.state}:${state.last_changed}`)
       .sort()
       .join("|");
+  }
+
+  _closeNpmCertificateWizard() {
+    this._npmCertificatePaneCleanup?.();
+    this._npmCertificatePaneCleanup = null;
+    this._npmCertificatePane?.remove();
+    this._npmCertificatePane = null;
+  }
+
+  _mountNpmCertificateSetup(mount) {
+    const saved = this._data?.nginx_proxy_manager?.client_certificates || {};
+    let probePath = saved.listener_probe ? `/_ipbm_npm_tls_${saved.listener_probe}` : "";
+    let enabled = saved.exception_enabled === true;
+    const enrollmentKey = "ip_ban_manager.npm_enrollment";
+    let enrollmentId = this._npmEnrollmentId;
+    try {
+      enrollmentId ||= localStorage.getItem(enrollmentKey) || sessionStorage.getItem(enrollmentKey);
+      if (enrollmentId) localStorage.setItem(enrollmentKey, enrollmentId);
+    } catch {}
+    let downloadURL;
+    const pane = document.createElement("div");
+    pane.innerHTML = `
+      <p role="status">${enabled ? "Checking this device..." : ""}</p>
+      <button type="button" id="npm-issue-device" ${enabled || enrollmentId ? "hidden" : ""}>${enabled ? "Set up this device" : "Generate device certificate"}</button>
+      <div id="npm-device-download" hidden>
+        <button type="button" id="npm-download-certificate">
+          <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>
+          <span>Download device certificate</span>
+        </button>
+        <p>Import password: <code></code>
+          <button type="button" id="npm-copy-import-password" title="Copy import password" aria-label="Copy import password">
+            <ha-icon icon="mdi:content-copy" aria-hidden="true"></ha-icon>
+          </button>
+        </p>
+      </div>
+      <button type="button" id="npm-enable-exception" ${enabled ? "hidden" : ""} ${probePath ? "" : "disabled"}>${enabled ? "Check certificate (optional)" : "Verify and enable"}</button>`;
+    const status = pane.querySelector('[role="status"]');
+    const issue = pane.querySelector("#npm-issue-device");
+    const enable = pane.querySelector("#npm-enable-exception");
+    pane.querySelector("#npm-download-certificate").addEventListener("click", () => {
+      if (!downloadURL) return;
+      const link = document.createElement("a");
+      link.href = downloadURL;
+      link.download = "ip-ban-manager-npm-device.p12";
+      link.hidden = true;
+      pane.append(link);
+      link.click();
+      link.remove();
+      this._showToast("Downloading device certificate...");
+    });
+    pane.querySelector("#npm-copy-import-password").addEventListener("click", async () => {
+      const password = pane.querySelector("#npm-device-download code").textContent;
+      if (!password) return;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(password);
+        copied = true;
+      } catch {
+        const input = document.createElement("textarea");
+        input.value = password;
+        input.readOnly = true;
+        input.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+        pane.append(input);
+        input.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch {
+          copied = false;
+        } finally {
+          input.remove();
+          pane.querySelector("#npm-copy-import-password").focus();
+        }
+      }
+      this._showToast(
+        copied ? "Import password copied." : "Couldn't copy the password. Select and copy it manually.",
+        copied ? "success" : "error"
+      );
+    });
+    const action = (name, extra = {}) => this._api("POST", "ip_ban_manager/manage", { action: name, ...extra });
+    const busy = async (button, work) => {
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        await work();
+      } catch (error) {
+        status.textContent = this._errorMessage(error);
+      } finally {
+        button.disabled = false;
+      }
+    };
+    const renderCredential = result => {
+      if (this._npmCertificatePane !== pane) return;
+      probePath ||= result.probe_path;
+      if (downloadURL) URL.revokeObjectURL(downloadURL);
+      const bytes = Uint8Array.from(atob(result.bundle), character => character.charCodeAt(0));
+      downloadURL = URL.createObjectURL(new Blob([bytes], { type: "application/x-pkcs12" }));
+      const download = pane.querySelector("#npm-device-download");
+      download.querySelector("code").textContent = result.password;
+      download.hidden = false;
+      enable.disabled = false;
+      issue.hidden = true;
+      status.textContent = enabled
+        ? "Download and install the certificate, then open the Home Assistant app."
+        : "Download and install the certificate, then enable NPM once.";
+    };
+    const downloadAction = () => probePath ? "npm_issue_device_certificate" : "npm_prepare_certificate";
+    const checkDevice = async () => {
+      const result = await action("npm_verify_device_certificate");
+      issue.hidden = result.already_set_up ||
+        !pane.querySelector("#npm-device-download").hidden;
+      enable.hidden = true;
+      status.textContent = result.verified
+        ? "Client certificate verified for this connection."
+        : result.already_set_up
+          ? "Device enrolled. No client certificate verified on this connection."
+        : result.through_npm
+          ? "This connection did not present a verified certificate. If the certificate is installed, reconnect the app and check again."
+          : "Set up this device on Wi-Fi before connecting remotely.";
+      if (result.verified) this._scheduleLoad();
+      return result;
+    };
+    issue.addEventListener("click", () => busy(issue, async () => {
+      enrollmentId ||= (() => {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+        return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+      })();
+      this._npmEnrollmentId = enrollmentId;
+      try { localStorage.setItem(enrollmentKey, enrollmentId); } catch {}
+      const result = await action(downloadAction(), { enrollment_id: enrollmentId });
+      renderCredential(result);
+      this._scheduleLoad();
+    }));
+    enable.addEventListener("click", () => busy(enable, async () => {
+      if (enabled) {
+        await checkDevice();
+        return;
+      }
+      if (!/^\/_ipbm_npm_tls_[a-f0-9]{48}$/.test(probePath)) {
+        throw new Error("Prepare the separate NPM HTTPS listener first.");
+      }
+      const probe = await fetch(probePath, { cache: "no-store", redirect: "error" });
+      if (probe.status !== 204) {
+        throw new Error("The NPM HTTPS listener could not be verified. Open Home Assistant through the selected NPM address and try again.");
+      }
+      await action("npm_client_certificates", { client_certificates: {} });
+      enabled = true;
+      enable.hidden = true;
+      enable.textContent = "Check certificate (optional)";
+      status.textContent = "NPM is enabled. Once the Home Assistant app connects with the certificate, you're done.";
+      this._scheduleLoad();
+    }));
+    this._npmCertificatePaneCleanup = () => {
+      if (downloadURL) URL.revokeObjectURL(downloadURL);
+    };
+    this._npmCertificatePane = pane;
+    mount.append(pane);
+    if (enrollmentId || enabled) {
+      void busy(issue, async () => {
+        if (enabled) status.textContent = "Checking this phone...";
+        const device = enabled ? await checkDevice() : null;
+        if (enrollmentId && !device?.already_set_up) {
+          const result = await action(downloadAction(), { enrollment_id: enrollmentId, resume_only: true });
+          if (result.expired) {
+            if (!device) {
+              issue.hidden = false;
+              status.textContent = "No saved download was found.";
+            }
+          } else {
+            renderCredential(result);
+          }
+        }
+      });
+    }
+  }
+
+  _openLinkCertificateSetup() {
+    const dialog = document.createElement("dialog");
+    dialog.innerHTML = `
+      <h3>Home Assistant Link client certificate</h3>
+      <p>Create and import a certificate on each device before enabling the requirement.</p>
+      <button type="button" id="issue-link-certificate">Generate device certificate</button>
+      <p role="status"></p>
+      <div hidden id="link-certificate-result">
+        <p><a download="ip-ban-manager-link-device.p12">Download device certificate</a></p>
+        <p>Import password: <code id="link-import-password"></code></p>
+        <p>SSL peer certificate path: <code id="link-trust-path"></code></p>
+        <p>In Home Assistant's HTTP settings, set the peer certificate path and enable
+          Require client certificates for remote access. Do not replace an existing CA
+          without checking which devices use it. This also affects local HTTPS clients.</p>
+        <p><a href="https://www.home-assistant.io/integrations/http/#options-in-the-ui"
+          target="_blank" rel="noopener noreferrer">Home Assistant HTTP settings guide</a></p>
+      </div>
+      <form method="dialog"><button>Close</button></form>`;
+    let url;
+    dialog.addEventListener("close", () => {
+      if (url) URL.revokeObjectURL(url);
+      dialog.remove();
+    }, { once: true });
+    const issue = dialog.querySelector("#issue-link-certificate");
+    const status = dialog.querySelector('[role="status"]');
+    issue.addEventListener("click", async () => {
+      issue.disabled = true;
+      status.textContent = "Generating certificate...";
+      try {
+        const result = await this._api("POST", "ip_ban_manager/manage", { action: "issue_link_certificate" });
+        if (!dialog.open) return;
+        const bytes = Uint8Array.from(atob(result.bundle), character => character.charCodeAt(0));
+        url = URL.createObjectURL(new Blob([bytes], { type: "application/x-pkcs12" }));
+        dialog.querySelector("[download]").href = url;
+        dialog.querySelector("#link-import-password").textContent = result.password;
+        dialog.querySelector("#link-trust-path").textContent = result.trust_path;
+        dialog.querySelector("#link-certificate-result").hidden = false;
+        status.textContent = "Device certificate ready.";
+      } catch (error) {
+        status.textContent = error.message || this._requestFailedMessage();
+        issue.disabled = false;
+      }
+    });
+    this.shadowRoot.append(dialog);
+    dialog.showModal();
   }
 
   _escape(value) {
