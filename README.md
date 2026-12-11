@@ -36,7 +36,7 @@ Requires Home Assistant `2026.4.0` or newer. Designed for Home Assistant OS, Con
 
 ## Install
 
-[![Add to Home Assistant Marketplace](https://img.shields.io/badge/ADD%20TO-MARKETPLACE-41BDF5?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
+[![Open IP Ban Manager in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
 
 1. In **Settings > Marketplace**, select **Add from link** and paste `https://github.com/Wheemer/ip-ban-manager`, or use the button above. Open the repository and install **IP Ban Manager**.
 2. Restart Home Assistant Core after installing or updating.
