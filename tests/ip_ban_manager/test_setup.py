@@ -635,10 +635,10 @@ async def detected_local_subnets(hass: HomeAssistant) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_setup_entry_removes_legacy_entry_from_all_entries(
+async def test_setup_entry_preserves_legacy_entry_data_and_options(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test cleanup is based on all runtime entries, not only domain indexes."""
+    """Verify that setup leaves the old integration's settings untouched."""
     hass.data.pop(DATA_CUSTOM_COMPONENTS, None)
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     await async_setup_component(hass, "http", {})
@@ -646,6 +646,7 @@ async def test_setup_entry_removes_legacy_entry_from_all_entries(
         domain=LEGACY_DOMAIN,
         title="IP Ban Manager",
         data={CONF_IP_ADDRESSES: ["192.168.1.1"]},
+        options={CONF_IP_ADDRESSES: ["192.168.1.0/24"]},
     )
     legacy_entry.add_to_hass(hass)
     target_entry = MockConfigEntry(
@@ -659,9 +660,10 @@ async def test_setup_entry_removes_legacy_entry_from_all_entries(
     await hass.async_block_till_done()
     check_records(caplog.records)
 
-    assert all(
-        entry.domain != LEGACY_DOMAIN for entry in hass.config_entries.async_entries()
-    )
+    stored_legacy_entry = hass.config_entries.async_get_entry(legacy_entry.entry_id)
+    assert stored_legacy_entry is legacy_entry
+    assert stored_legacy_entry.data == {CONF_IP_ADDRESSES: ["192.168.1.1"]}
+    assert stored_legacy_entry.options == {CONF_IP_ADDRESSES: ["192.168.1.0/24"]}
 
 
 @pytest.mark.asyncio
