@@ -661,6 +661,7 @@ async def test_setup_entry_preserves_legacy_entry_data_and_options(
     check_records(caplog.records)
 
     stored_legacy_entry = hass.config_entries.async_get_entry(legacy_entry.entry_id)
+    assert stored_legacy_entry is not None
     assert stored_legacy_entry is legacy_entry
     assert stored_legacy_entry.data == {CONF_IP_ADDRESSES: ["192.168.1.1"]}
     assert stored_legacy_entry.options == {CONF_IP_ADDRESSES: ["192.168.1.0/24"]}
