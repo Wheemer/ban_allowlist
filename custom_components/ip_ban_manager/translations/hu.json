@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "Engedélyezett IP-címek importálása",
+        "description": "Engedélyezett IP-címek: {allowed_ips}. Jelölje be a négyzetet a másoláshoz, vagy hagyja üresen az új beállításhoz. A Ban Allowlist változatlan marad.",
+        "data": {
+          "confirm_import": "Ezen engedélyezett IP-címek másolása"
+        }
+      },
       "user": {
         "title": "IP Ban Manager beállítása",
         "description": "Válasszon biztonságos kezdőértékeket. Ezután az IP Ban Manager panelen vagy a Beállítás képernyőn kezelheti az élő tiltásokat, blokkolt hálózatokat, alapértelmezett tiltást és értesítéseket.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "A régi lista érvénytelen bejegyzést tartalmaz. Kezdje újra, és adja meg az IP-címeket kézzel.",
       "already_configured": "Az IP Ban Manager már be van állítva.",
       "unsafe_allowlist_network": "Az importált engedélyezési lista olyan bejegyzést tartalmaz, amely minden IP-címet megbízhatónak tekintene."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Távolítsa el a régi Ban Allowlist integrációt",
+      "description": "Ellenőrizze az engedélyezett IP-címeket, távolítsa el a Ban Allowlistot az Eszközök és szolgáltatások menüből, majd távolítsa el a HACS-ban vagy törölje a kézzel telepített mappát. Indítsa újra a Home Assistantot."
+    },
     "ip_ban_disabled": {
       "title": "HTTP IP-tiltás engedélyezése",
       "description": "A Home Assistant beépített HTTP IP-tiltása jelenleg ki van kapcsolva, ezért a tiltáskezelés és az engedélyezési lista védelme nem futtatható.\n\nÁllítsa be ezt a kulcsot a meglévő `http:` szakaszban a `configuration.yaml` fájlban, majd indítsa újra a Home Assistantot:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Régi ban_allowlist YAML eltávolítása",
-      "description": "Az IP Ban Manager már importálta a régi `ban_allowlist:` YAML beállításokat a UI konfigurációs bejegyzésbe.\n\nTávolítsa el a régi `ban_allowlist:` blokkot a `configuration.yaml` fájlból, majd indítsa újra a Home Assistantot. Az integráció továbbra is az importált UI beállításokat használja."
+      "description": "Távolítsa el a régi `ban_allowlist:` blokkot a `configuration.yaml` fájlból, majd indítsa újra a Home Assistantot."
     },
     "legacy_folder_cleanup_failed": {
       "title": "A régi verzió takarítása figyelmet igényel",

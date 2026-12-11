@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "Импорт разрешённых IP-адресов",
+        "description": "Разрешённые IP-адреса: {allowed_ips}. Установите флажок для копирования или оставьте его снятым для новой настройки. Ban Allowlist не изменится.",
+        "data": {
+          "confirm_import": "Скопировать эти разрешённые IP-адреса"
+        }
+      },
       "user": {
         "title": "Настройка IP Ban Manager",
         "description": "Выберите безопасные значения по умолчанию. Затем управляйте активными блокировками, заблокированными сетями, default-deny и уведомлениями через панель или Настроить.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "В старом списке есть недопустимая запись. Начните заново и введите IP-адреса вручную.",
       "already_configured": "IP Ban Manager уже настроен.",
       "unsafe_allowlist_network": "Импортированный allowlist содержит запись, которая доверяла бы каждому IP-адресу."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Удалите старую интеграцию Ban Allowlist",
+      "description": "Проверьте разрешённые IP-адреса, удалите Ban Allowlist из раздела «Устройства и службы» и деинсталлируйте её в HACS либо удалите папку ручной установки. Перезапустите Home Assistant."
+    },
     "ip_ban_disabled": {
       "title": "Включить HTTP IP-блокировки",
       "description": "Встроенные HTTP IP-блокировки Home Assistant сейчас отключены, поэтому управление блокировками и защита allowlist не могут работать.\n\nУстановите этот ключ в существующем разделе `http:` в `configuration.yaml` и перезапустите Home Assistant:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Удалить старый ban_allowlist YAML",
-      "description": "IP Ban Manager уже импортировал старые настройки `ban_allowlist:` YAML в UI-запись конфигурации.\n\nУдалите старый блок `ban_allowlist:` из `configuration.yaml` и перезапустите Home Assistant. Интеграция продолжит использовать импортированные UI-настройки."
+      "description": "Удалите старый блок `ban_allowlist:` из `configuration.yaml` и перезапустите Home Assistant."
     },
     "legacy_folder_cleanup_failed": {
       "title": "Legacy-очистка требует внимания",

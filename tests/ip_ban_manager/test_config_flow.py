@@ -312,8 +312,10 @@ async def test_user_flow(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.asyncio
-async def test_user_flow_absorbs_legacy_entry(hass: HomeAssistant) -> None:
-    """Test Add Integration absorbs a stale old-domain config entry."""
+async def test_user_flow_imports_legacy_allowlist_only_after_confirmation(
+    hass: HomeAssistant,
+) -> None:
+    """Preview and copy the allowlist without modifying the source entry."""
     await load_ip_ban_manager(hass)
     legacy_entry = MockConfigEntry(
         domain=LEGACY_DOMAIN,
@@ -328,13 +330,29 @@ async def test_user_flow_absorbs_legacy_entry(hass: HomeAssistant) -> None:
         context={"source": "user"},
     )
 
+    assert result["type"] == "form"
+    assert result["step_id"] == "import_legacy"
+    assert "192.168.1.0/24" in _flow_placeholders(result)["allowed_ips"]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"confirm_import": False}
+    )
+    assert result["type"] == "form"
+    assert result["step_id"] == "user"
+    assert not hass.config_entries.async_entries(DOMAIN)
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"confirm_import": True}
+    )
     assert result["type"] == "create_entry"
     assert result["title"] == "IP Ban Manager"
     assert result["data"] == {
         CONF_IP_ADDRESSES: ["127.0.0.1", "192.168.1.0/24"],
         CONF_CALLBACK_ROUTE_PROTECTION_ENABLED: True,
-        ban_config_flow.CONF_LEGACY_ENTRY_ID: legacy_entry.entry_id,
     }
+    assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [legacy_entry]
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "导入允许的 IP 地址",
+        "description": "允许的 IP 地址：{allowed_ips}。勾选以复制这些地址，或保持未勾选以重新设置。Ban Allowlist 不会更改。",
+        "data": {
+          "confirm_import": "复制这些允许的 IP 地址"
+        }
+      },
       "user": {
         "title": "设置 IP Ban Manager",
         "description": "选择安全的起始默认值。设置完成后，请使用 IP Ban Manager 面板或“配置”界面管理实时封禁、阻止的网络、默认拒绝模式以及通知行为。",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "旧列表包含无效条目。请重新设置并手动输入 IP 地址。",
       "already_configured": "IP Ban Manager 已配置。",
       "unsafe_allowlist_network": "导入的白名单包含一个会信任所有 IP 地址的条目。"
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "移除旧版 Ban Allowlist 集成",
+      "description": "检查允许的 IP 地址，从“设备与服务”中移除 Ban Allowlist，然后通过 HACS 卸载，或删除手动安装的文件夹。重启 Home Assistant。"
+    },
     "ip_ban_disabled": {
       "title": "启用 HTTP IP 封禁",
       "description": "Home Assistant 内置的 HTTP IP 封禁当前已禁用，因此无法运行封禁管理和白名单保护。\n\n请在 `configuration.yaml` 中现有的 `http:` 部分设置以下键，然后重启 Home Assistant：\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "移除旧的 ban_allowlist YAML",
-      "description": "IP Ban Manager 已将旧的 `ban_allowlist:` YAML 设置导入 UI 配置条目。\n\n请从 `configuration.yaml` 中移除旧的 `ban_allowlist:` 块，然后重启 Home Assistant。集成将继续使用已导入的 UI 设置。"
+      "description": "请从 `configuration.yaml` 中移除旧的 `ban_allowlist:` 块，然后重启 Home Assistant。"
     },
     "legacy_folder_cleanup_failed": {
       "title": "旧版清理需要关注",

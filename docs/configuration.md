@@ -40,7 +40,9 @@ http:
 
 The login-attempt threshold is managed by IP Ban Manager after setup. If IP banning is not enabled, IP Ban Manager creates a Home Assistant Repair with a link to Home Assistant's HTTP documentation. It does not edit Home Assistant's HTTP settings or `configuration.yaml` automatically.
 
-Existing `ban_allowlist:` YAML is treated as a one-time migration path. IP Ban Manager absorbs that old allowlist when it first loads; after that, remove the old YAML key and restart Home Assistant. If the old key is left behind, IP Ban Manager ignores it once the UI config entry exists.
+IP Ban Manager does not import `ban_allowlist:` YAML automatically. If your old
+allowlist is in YAML rather than a config entry, copy the addresses you want to
+keep into **Allowed IPs** after setup. See [Migrating From Ban Allowlist](../README.md#migrating-from-ban-allowlist).
 
 ## Live Panel
 
@@ -437,7 +439,7 @@ also read their address and network attributes.
 
 ## Notes For Existing Users
 
-- Old `ban_allowlist` YAML is imported once, then should be removed.
-- Old `custom_components/ban_allowlist` installs are cleaned up after IP Ban Manager starts.
+- Old Ban Allowlist config entries and installed files are never removed by IP Ban Manager.
+- After migrating, remove the old integration manually and restart Home Assistant.
 - HACS installs should contain only `custom_components/ip_ban_manager`.
 - Release details are in [CHANGELOG.md](../CHANGELOG.md).

@@ -43,7 +43,6 @@ from .const import (
     CONF_DEFAULT_DENY_ENABLED,
     CONF_GEOIP_ENABLED,
     CONF_IP_ADDRESSES,
-    CONF_LEGACY_ENTRY_ID,
     CONF_LOGIN_ATTEMPTS_THRESHOLD,
     CONF_SIDEBAR_PANEL_ENABLED,
     DEFAULT_LOGIN_ATTEMPTS_THRESHOLD,
@@ -612,19 +611,58 @@ def _current_addresses(config_entry: config_entries.ConfigEntry) -> list[str]:
     )
 
 
-def _legacy_entry_data(config_entry: config_entries.ConfigEntry) -> dict[str, Any]:
-    """Return a new-domain config payload from a legacy config entry."""
-    data = dict(config_entry.data)
-    data[CONF_IP_ADDRESSES] = _validate_ip_addresses(_current_addresses(config_entry))
-    data.setdefault(CONF_CALLBACK_ROUTE_PROTECTION_ENABLED, True)
-    data[CONF_LEGACY_ENTRY_ID] = config_entry.entry_id
-    return data
-
-
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for IP Ban Manager."""
 
     VERSION = 1
+    _skip_legacy_import = False
+    _legacy_preview: tuple[str, tuple[str, ...]] | None = None
+
+    async def _async_start_fresh(self) -> config_entries.ConfigFlowResult:
+        """Proceed with standard setup without importing from Ban Allowlist."""
+        self._skip_legacy_import = True
+        return await self.async_step_user()
+
+    async def async_step_import_legacy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Preview the old allowlist and copy it only after confirmation."""
+        entries = self.hass.config_entries.async_entries(LEGACY_DOMAIN)
+        if len(entries) != 1:
+            return await self._async_start_fresh()
+        try:
+            addresses = _validate_ip_addresses(_current_addresses(entries[0]))
+        except UnsafeAllowlistError:
+            return self.async_abort(reason="unsafe_allowlist_network")
+        except (TypeError, ValueError):
+            return self.async_abort(reason="invalid_legacy_allowlist")
+        preview = (entries[0].entry_id, tuple(addresses))
+        if (
+            user_input is not None
+            and user_input.get("confirm_import") is True
+            and preview == self._legacy_preview
+        ):
+            await self.async_set_unique_id(DOMAIN)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title="IP Ban Manager",
+                data={
+                    CONF_IP_ADDRESSES: addresses,
+                    CONF_CALLBACK_ROUTE_PROTECTION_ENABLED: True,
+                },
+            )
+        if user_input is not None and user_input.get("confirm_import") is not True:
+            return await self._async_start_fresh()
+        self._legacy_preview = preview
+        return self.async_show_form(
+            step_id="import_legacy",
+            data_schema=vol.Schema(
+                {vol.Required("confirm_import", default=False): bool}
+            ),
+            description_placeholders={
+                "allowed_ips": _items_to_text(addresses) or "None"
+            },
+        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -632,19 +670,6 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle the initial step."""
         if user_input is None and self.hass.config_entries.async_entries(DOMAIN):
             return self.async_abort(reason="already_configured")
-
-        if user_input is None:
-            legacy_entry = next(
-                iter(self.hass.config_entries.async_entries(LEGACY_DOMAIN)),
-                None,
-            )
-            if legacy_entry is not None:
-                await self.async_set_unique_id(DOMAIN)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title="IP Ban Manager",
-                    data=_legacy_entry_data(legacy_entry),
-                )
 
         if user_input is None:
             from .live_settings import REINSTALLED_FROM_DISK, has_saved_settings
@@ -655,6 +680,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title="IP Ban Manager", data={REINSTALLED_FROM_DISK: True}
                 )
+            if (
+                not self._skip_legacy_import
+                and len(self.hass.config_entries.async_entries(LEGACY_DOMAIN)) == 1
+            ):
+                return await self.async_step_import_legacy()
 
         detected_subnets = await _async_detect_home_assistant_subnets(self.hass)
 

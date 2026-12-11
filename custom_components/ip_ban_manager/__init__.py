@@ -127,13 +127,10 @@ from .legacy_migration import (
     async_cleanup_legacy_component_folder as _async_cleanup_legacy_component_folder,
 )
 from .legacy_migration import (
-    async_remove_legacy_entries as _async_remove_legacy_entries,
-)
-from .legacy_migration import (
-    async_schedule_legacy_cleanup as _async_schedule_legacy_cleanup,
-)
-from .legacy_migration import (
     async_schedule_legacy_folder_cleanup as _async_schedule_legacy_folder_cleanup,
+)
+from .legacy_migration import (
+    async_watch_legacy_integration as _async_watch_legacy_integration,
 )
 from .legacy_migration import cleanup_destination as _cleanup_destination
 from .metrics import metrics as _metrics
@@ -380,10 +377,9 @@ _RELOADABLE_BINDINGS: dict[str, tuple[str, str]] = {
         "legacy_migration",
         "async_cleanup_legacy_component_folder",
     ),
-    "_async_remove_legacy_entries": ("legacy_migration", "async_remove_legacy_entries"),
-    "_async_schedule_legacy_cleanup": (
+    "_async_watch_legacy_integration": (
         "legacy_migration",
-        "async_schedule_legacy_cleanup",
+        "async_watch_legacy_integration",
     ),
     "_async_schedule_legacy_folder_cleanup": (
         "legacy_migration",
@@ -557,10 +553,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     _async_update_legacy_yaml_issue(hass, config)
 
-    if hass.config_entries.async_entries(DOMAIN):
-        _async_schedule_legacy_cleanup(hass)
-
-    yaml_config = config.get(DOMAIN) or config.get(LEGACY_DOMAIN)
+    yaml_config = config.get(DOMAIN)
     if yaml_config is not None and CONF_IP_ADDRESSES in yaml_config:
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -613,7 +606,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     reinstalled = await async_load_settings(hass, entry)
     _async_start_activity_history(hass)
     _async_cleanup_entry_metadata(hass, entry)
-    _async_schedule_legacy_cleanup(hass)
     _async_schedule_legacy_folder_cleanup(hass)
     hass.http.app[KEY_CONFIG_ENTRY] = entry
     open_runtime(hass)
@@ -706,6 +698,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     await async_save_settings(hass, entry)
     entry.async_on_unload(entry.add_update_listener(async_save_settings))
+    _async_watch_legacy_integration(hass, entry)
     return True
 
 

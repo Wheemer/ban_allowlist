@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "허용된 IP 가져오기",
+        "description": "허용된 IP: {allowed_ips}. 복사하려면 확인란을 선택하고, 새로 시작하려면 비워 두세요. Ban Allowlist는 변경되지 않습니다.",
+        "data": {
+          "confirm_import": "이 허용 IP 복사"
+        }
+      },
       "user": {
         "title": "IP Ban Manager 설정",
         "description": "안전한 시작 기본값을 선택하세요. 설정 후 IP Ban Manager 패널 또는 구성 화면에서 실시간 차단, 차단된 네트워크, 기본 거부 모드 및 알림 동작을 관리할 수 있습니다.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "이전 목록에 잘못된 항목이 있습니다. 새로 시작한 후 IP를 직접 입력하세요.",
       "already_configured": "IP Ban Manager가 이미 구성되어 있습니다.",
       "unsafe_allowlist_network": "가져온 허용 목록에 모든 IP 주소를 신뢰하는 항목이 포함되어 있습니다."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "이전 Ban Allowlist 통합 제거",
+      "description": "허용된 IP를 확인한 후 기기 및 서비스에서 Ban Allowlist를 제거하세요. HACS에서 제거하거나 수동 설치한 폴더를 삭제한 뒤 Home Assistant를 다시 시작하세요."
+    },
     "ip_ban_disabled": {
       "title": "HTTP IP 차단 활성화",
       "description": "Home Assistant의 내장 HTTP IP 차단이 현재 비활성화되어 있어 차단 관리와 허용 목록 보호를 실행할 수 없습니다.\n\n`configuration.yaml`의 기존 `http:` 섹션에 다음 키를 설정한 후 Home Assistant를 재시작하세요:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "이전 ban_allowlist YAML 제거",
-      "description": "IP Ban Manager가 이전 `ban_allowlist:` YAML 설정을 UI 구성 항목으로 이미 가져왔습니다.\n\n`configuration.yaml`에서 이전 `ban_allowlist:` 블록을 제거한 후 Home Assistant를 재시작하세요. 통합은 가져온 UI 설정을 계속 사용합니다."
+      "description": "`configuration.yaml`에서 이전 `ban_allowlist:` 블록을 제거한 후 Home Assistant를 재시작하세요."
     },
     "legacy_folder_cleanup_failed": {
       "title": "레거시 정리에 주의 필요",

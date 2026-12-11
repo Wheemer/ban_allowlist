@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.12.1
+
+### 🛠️ Migration
+
+- Make importing Allowed IPs from Ban Allowlist opt-in, with a preview before anything is copied.
+- Leave the original integration's files and entries untouched. A Home Assistant Repair reminds users to remove the old integration themselves.
+
 ## v1.12.0
 
 ### 🔐 Remote access
