@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "Importă adresele IP permise",
+        "description": "Adrese IP permise: {allowed_ips}. Bifează caseta pentru a le copia sau las-o nebifată pentru a începe de la zero. Ban Allowlist rămâne neschimbată.",
+        "data": {
+          "confirm_import": "Copiază aceste adrese IP permise"
+        }
+      },
       "user": {
         "title": "Configurează IP Ban Manager",
         "description": "Alege valori inițiale sigure. Apoi gestionează interdicțiile live, rețelele blocate, modul de refuz implicit și notificările din panoul IP Ban Manager sau din ecranul Configurează.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "Lista veche conține o intrare nevalidă. Începe de la zero și introdu manual adresele IP.",
       "already_configured": "IP Ban Manager este deja configurat.",
       "unsafe_allowlist_network": "Lista permisă importată conține o intrare care ar avea încredere în fiecare adresă IP."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Elimină integrarea veche Ban Allowlist",
+      "description": "Verifică adresele IP permise, elimină Ban Allowlist din Dispozitive și servicii și dezinstaleaz-o din HACS sau șterge folderul instalat manual. Repornește Home Assistant."
+    },
     "ip_ban_disabled": {
       "title": "Activează interdicțiile IP HTTP",
       "description": "Interdicțiile IP HTTP integrate ale Home Assistant sunt dezactivate în prezent, deci gestionarea interdicțiilor și protecția listei permise nu pot funcționa.\n\nSetează această cheie în secțiunea `http:` existentă din `configuration.yaml`, apoi repornește Home Assistant:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Elimină YAML-ul vechi ban_allowlist",
-      "description": "IP Ban Manager a importat deja setările vechi `ban_allowlist:` YAML în intrarea de configurare UI.\n\nElimină blocul vechi `ban_allowlist:` din `configuration.yaml`, apoi repornește Home Assistant. Integrarea va continua să folosească setările UI importate."
+      "description": "Elimină blocul vechi `ban_allowlist:` din `configuration.yaml`, apoi repornește Home Assistant."
     },
     "legacy_folder_cleanup_failed": {
       "title": "Curățarea legacy necesită atenție",

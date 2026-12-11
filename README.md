@@ -46,6 +46,21 @@ Requires Home Assistant `2026.4.0` or newer. Designed for Home Assistant OS, Con
 
 Open the panel from the integration's **Configure** button. Adding it to the sidebar is optional.
 
+### Migrating From Ban Allowlist
+
+If the original Ban Allowlist config entry is present, IP Ban Manager previews
+its Allowed IPs during setup. Check **Copy these Allowed IPs** to import them,
+or leave it unchecked to start fresh. Other settings are not imported, and Home
+Assistant's existing `ip_bans.yaml` is left in place.
+
+After reviewing the imported list, remove the old **Ban Allowlist** integration
+in **Settings > Devices & services** and uninstall its files in HACS. For a
+manual installation, remove only `custom_components/ban_allowlist`. Remove any
+obsolete `ban_allowlist:` YAML configuration and restart Home Assistant before
+relying on IP Ban Manager. Do not run both integrations together. IP Ban Manager
+shows a Repair reminder while the old config entry is present; it never removes
+that entry or its files.
+
 ## Live Panel
 
 | Tab | Controls |

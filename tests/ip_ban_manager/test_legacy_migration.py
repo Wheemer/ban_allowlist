@@ -234,10 +234,10 @@ async def test_emergency_disable_file_and_yaml_together_skip_existing_entry_setu
 
 
 @pytest.mark.asyncio
-async def test_legacy_yaml_import_is_absorbed(
+async def test_legacy_yaml_is_not_imported_automatically(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test leftover ban_allowlist YAML is imported by IP Ban Manager."""
+    """Do not treat another integration's YAML as our own configuration."""
     hass.data[DATA_CUSTOM_COMPONENTS] = None
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     await async_setup_component(hass, "http", {})
@@ -249,15 +249,7 @@ async def test_legacy_yaml_import_is_absorbed(
     await hass.async_block_till_done()
     check_records(caplog.records)
 
-    entries = hass.config_entries.async_entries(DOMAIN)
-    assert len(entries) == 1
-    assert entries[0].data == expected_yaml_import_data(
-        ["192.168.1.1", "172.17.0.0/24"]
-    )
-    assert [str(ip) for ip in hass.http.app[KEY_ALLOWLIST]] == [
-        "192.168.1.1/32",
-        "172.17.0.0/24",
-    ]
+    assert not hass.config_entries.async_entries(DOMAIN)
 
 
 @pytest.mark.asyncio
@@ -315,10 +307,10 @@ async def test_legacy_yaml_repair_clears_when_yaml_removed(
 
 
 @pytest.mark.asyncio
-async def test_setup_removes_leftover_legacy_entry(
+async def test_setup_preserves_leftover_legacy_entry(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test stale old-domain entries are removed when IP Ban Manager starts."""
+    """Leave the other integration's entries alone at component startup."""
     hass.data[DATA_CUSTOM_COMPONENTS] = None
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     legacy_entry = MockConfigEntry(
@@ -338,14 +330,14 @@ async def test_setup_removes_leftover_legacy_entry(
     await hass.async_block_till_done()
     check_records(caplog.records)
 
-    assert not hass.config_entries.async_entries(LEGACY_DOMAIN)
+    assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [legacy_entry]
 
 
 @pytest.mark.asyncio
-async def test_setup_entry_removes_leftover_legacy_entry(
+async def test_setup_entry_preserves_leftover_legacy_entry(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test stale old-domain entries are removed when the config entry starts."""
+    """Preserve old-domain entries and show an advisory repair."""
     hass.data[DATA_CUSTOM_COMPONENTS] = None
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     await async_setup_component(hass, "http", {})
@@ -366,14 +358,20 @@ async def test_setup_entry_removes_leftover_legacy_entry(
     await hass.async_block_till_done()
     check_records(caplog.records)
 
-    assert not hass.config_entries.async_entries(LEGACY_DOMAIN)
+    assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [legacy_entry]
+    issue_id = ban_legacy_migration.LEGACY_INTEGRATION_ISSUE_ID
+    issue_registry = ir.async_get(hass)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
+    await hass.config_entries.async_remove(legacy_entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 @pytest.mark.asyncio
-async def test_setup_entry_removes_migrated_legacy_entry_and_cleans_marker(
+async def test_setup_entry_preserves_migrated_legacy_entry_and_cleans_marker(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test setup removes the exact legacy entry captured by config flow."""
+    """Remove only the stale marker from IP Ban Manager's own data."""
     hass.data[DATA_CUSTOM_COMPONENTS] = None
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     await async_setup_component(hass, "http", {})
@@ -400,14 +398,14 @@ async def test_setup_entry_removes_migrated_legacy_entry_and_cleans_marker(
     stored_entry = hass.config_entries.async_get_entry(target_entry.entry_id)
     assert stored_entry is not None
     assert stored_entry.data == {CONF_IP_ADDRESSES: ["192.168.1.1"]}
-    assert not hass.config_entries.async_entries(LEGACY_DOMAIN)
+    assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [legacy_entry]
 
 
 @pytest.mark.asyncio
-async def test_setup_entry_moves_stale_legacy_component_folder(
+async def test_setup_entry_preserves_legacy_component_folder(
     hass: HomeAssistant, tmp_path: Path
 ) -> None:
-    """Test setup moves the old HACS-installed legacy folder out of the loader path."""
+    """Leave the original integration's installed files untouched."""
     custom_components = tmp_path / "custom_components"
     integration_path = custom_components / DOMAIN
     integration_path.mkdir(parents=True)
@@ -421,10 +419,8 @@ async def test_setup_entry_moves_stale_legacy_component_folder(
 
     await _async_cleanup_legacy_component_folder(hass)
 
-    assert not legacy_path.exists()
-    backups = list((integration_path / LEGACY_CLEANUP_DIR).iterdir())
-    assert len(backups) == 1
-    assert (backups[0] / "manifest.json").is_file()
+    assert (legacy_path / "manifest.json").is_file()
+    assert not (integration_path / LEGACY_CLEANUP_DIR).exists()
     assert not (tmp_path / LEGACY_BACKUP_DIR).exists()
 
 
@@ -479,7 +475,7 @@ async def test_legacy_folder_cleanup_failure_creates_repair(
     custom_components = tmp_path / "custom_components"
     integration_path = custom_components / DOMAIN
     integration_path.mkdir(parents=True)
-    legacy_path = custom_components / LEGACY_DOMAIN
+    legacy_path = tmp_path / LEGACY_BACKUP_DIR
     legacy_path.mkdir(parents=True)
     (legacy_path / "manifest.json").write_text(
         '{"domain": "ban_allowlist", "name": "IP Ban Manager"}',
@@ -547,7 +543,7 @@ async def test_legacy_cleanup_keeps_legacy_entry_without_target(
     )
     legacy_entry.add_to_hass(hass)
 
-    _async_remove_legacy_entries(hass)
+    await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     check_records(caplog.records)
 
@@ -555,10 +551,10 @@ async def test_legacy_cleanup_keeps_legacy_entry_without_target(
 
 
 @pytest.mark.asyncio
-async def test_started_event_removes_late_legacy_entry(
+async def test_started_event_preserves_late_legacy_entry(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test stale old-domain entries added before startup completion are removed."""
+    """Leave old-domain entries intact when startup finishes."""
     hass.data[DATA_CUSTOM_COMPONENTS] = None
     assert "ip_ban_manager" in (await async_get_custom_components(hass))
     await async_setup_component(hass, "http", {})
@@ -585,4 +581,4 @@ async def test_started_event_removes_late_legacy_entry(
     await hass.async_block_till_done()
     check_records(caplog.records)
 
-    assert not hass.config_entries.async_entries(LEGACY_DOMAIN)
+    assert hass.config_entries.async_entries(LEGACY_DOMAIN) == [legacy_entry]

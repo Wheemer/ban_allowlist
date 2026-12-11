@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "許可 IP をインポート",
+        "description": "許可 IP: {allowed_ips}。コピーするにはチェックを入れ、新規設定するにはチェックを外してください。Ban Allowlist は変更されません。",
+        "data": {
+          "confirm_import": "この許可 IP をコピー"
+        }
+      },
       "user": {
         "title": "IP Ban Manager をセットアップ",
         "description": "安全な初期設定を選択してください。セットアップ後は、IP Ban Manager パネルまたは「設定」画面で、ライブ BAN、ブロックされたネットワーク、デフォルト拒否モード、通知の動作を管理できます。",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "旧リストに無効な項目があります。新規設定を選び、IP を手動で入力してください。",
       "already_configured": "IP Ban Manager はすでに設定されています。",
       "unsafe_allowlist_network": "インポートされた許可リストに、すべての IP アドレスを信頼するエントリが含まれています。"
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "古い Ban Allowlist 統合を削除",
+      "description": "許可 IP を確認し、デバイスとサービスから Ban Allowlist を削除してください。HACS からアンインストールするか、手動でインストールしたフォルダーを削除して、Home Assistant を再起動してください。"
+    },
     "ip_ban_disabled": {
       "title": "HTTP IP BAN を有効化",
       "description": "Home Assistant の組み込み HTTP IP BAN が現在無効のため、BAN 管理と許可リスト保護を実行できません。\n\n`configuration.yaml` の既存の `http:` セクションに次のキーを設定し、Home Assistant を再起動してください:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "古い ban_allowlist YAML を削除",
-      "description": "IP Ban Manager は古い `ban_allowlist:` YAML 設定を UI 設定エントリにすでにインポートしています。\n\n`configuration.yaml` から古い `ban_allowlist:` ブロックを削除し、Home Assistant を再起動してください。統合はインポートされた UI 設定を引き続き使用します。"
+      "description": "`configuration.yaml` から古い `ban_allowlist:` ブロックを削除し、Home Assistant を再起動してください。"
     },
     "legacy_folder_cleanup_failed": {
       "title": "レガシークリーンアップに注意が必要",

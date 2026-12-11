@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "Erlaubte IP-Adressen importieren",
+        "description": "Erlaubte IP-Adressen: {allowed_ips}. Aktiviere das Kontrollkästchen, um sie zu kopieren, oder lasse es für eine Neueinrichtung leer. Ban Allowlist bleibt unverändert.",
+        "data": {
+          "confirm_import": "Diese erlaubten IP-Adressen kopieren"
+        }
+      },
       "user": {
         "title": "IP Ban Manager einrichten",
         "description": "Wählen Sie sichere Startvorgaben. Verwalten Sie danach Live-Sperren, blockierte Netzwerke, Default-Deny und Benachrichtigungen über das Panel oder Konfigurieren.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "Die alte Liste enthält einen ungültigen Eintrag. Beginne neu und trage die IP-Adressen manuell ein.",
       "already_configured": "IP Ban Manager ist bereits konfiguriert.",
       "unsafe_allowlist_network": "Die importierte Allowlist enthält einen Eintrag, der jeder IP-Adresse vertrauen würde."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Alte Ban Allowlist-Integration entfernen",
+      "description": "Prüfe die erlaubten IP-Adressen, entferne Ban Allowlist unter Geräte und Dienste und deinstalliere sie in HACS oder entferne ihren manuell installierten Ordner. Starte Home Assistant neu."
+    },
     "ip_ban_disabled": {
       "title": "HTTP-IP-Sperren aktivieren",
       "description": "Home Assistants integrierte HTTP-IP-Sperren sind derzeit deaktiviert, daher können Sperrverwaltung und Allowlist-Schutz nicht ausgeführt werden.\n\nSetzen Sie diesen Schlüssel in Ihrem bestehenden `http:`-Abschnitt in `configuration.yaml` und starten Sie Home Assistant neu:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Altes ban_allowlist-YAML entfernen",
-      "description": "IP Ban Manager hat die alten `ban_allowlist:`-YAML-Einstellungen bereits in den UI-Konfigurationseintrag importiert.\n\nEntfernen Sie den alten `ban_allowlist:`-Block aus `configuration.yaml` und starten Sie Home Assistant neu. Die Integration verwendet weiterhin die importierten UI-Einstellungen."
+      "description": "Entfernen Sie den alten `ban_allowlist:`-Block aus `configuration.yaml` und starten Sie Home Assistant neu."
     },
     "legacy_folder_cleanup_failed": {
       "title": "Legacy-Bereinigung erfordert Aufmerksamkeit",

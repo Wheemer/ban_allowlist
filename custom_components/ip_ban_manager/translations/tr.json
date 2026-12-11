@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "İzin verilen IP adreslerini içe aktar",
+        "description": "İzin verilen IP adresleri: {allowed_ips}. Kopyalamak için kutuyu işaretleyin veya sıfırdan başlamak için boş bırakın. Ban Allowlist değişmez.",
+        "data": {
+          "confirm_import": "Bu izin verilen IP adreslerini kopyala"
+        }
+      },
       "user": {
         "title": "IP Ban Manager kurulumu",
         "description": "Güvenli başlangıç varsayılanlarını seçin. Ardından canlı yasakları, engellenen ağları, default-deny ve bildirimleri panel veya Yapılandır üzerinden yönetin.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "Eski liste geçersiz bir giriş içeriyor. Sıfırdan başlayıp IP adreslerini elle girin.",
       "already_configured": "IP Ban Manager zaten yapılandırılmış.",
       "unsafe_allowlist_network": "İçe aktarılan allowlist, her IP adresine güvenecek bir giriş içeriyor."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Eski Ban Allowlist entegrasyonunu kaldırın",
+      "description": "İzin verilen IP adreslerini gözden geçirin, Ban Allowlist’i Cihazlar ve hizmetler bölümünden kaldırın ve HACS’ten kaldırın veya elle kurulan klasörü silin. Home Assistant’ı yeniden başlatın."
+    },
     "ip_ban_disabled": {
       "title": "HTTP IP yasaklarını etkinleştir",
       "description": "Home Assistant'ın yerleşik HTTP IP yasakları şu anda devre dışı, bu yüzden yasak yönetimi ve allowlist koruması çalışamaz.\n\nBu anahtarı `configuration.yaml` içindeki mevcut `http:` bölümüne ekleyin ve Home Assistant'ı yeniden başlatın:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Eski ban_allowlist YAML'ını kaldır",
-      "description": "IP Ban Manager eski `ban_allowlist:` YAML ayarlarını zaten UI yapılandırma girişine aktardı.\n\nEski `ban_allowlist:` bloğunu `configuration.yaml` dosyasından kaldırın ve Home Assistant'ı yeniden başlatın. Entegrasyon içe aktarılan UI ayarlarını kullanmaya devam edecek."
+      "description": "Eski `ban_allowlist:` bloğunu `configuration.yaml` dosyasından kaldırın ve Home Assistant'ı yeniden başlatın."
     },
     "legacy_folder_cleanup_failed": {
       "title": "Legacy temizliği dikkat gerektiriyor",

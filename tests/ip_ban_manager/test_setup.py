@@ -88,7 +88,6 @@ from custom_components.ip_ban_manager import (
     _async_cleanup_legacy_component_folder,
     _async_panel_set_options,
     _async_register_panel,
-    _async_remove_legacy_entries,
     _async_update_health_issue,
     _cleanup_destination,
     _create_allowlisted_login_notification,

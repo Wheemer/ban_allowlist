@@ -1,6 +1,13 @@
 {
   "config": {
     "step": {
+      "import_legacy": {
+        "title": "Εισαγωγή επιτρεπόμενων IP",
+        "description": "Επιτρεπόμενες IP: {allowed_ips}. Επιλέξτε το πλαίσιο για αντιγραφή ή αφήστε το κενό για νέα ρύθμιση. Το Ban Allowlist παραμένει αμετάβλητο.",
+        "data": {
+          "confirm_import": "Αντιγραφή αυτών των επιτρεπόμενων IP"
+        }
+      },
       "user": {
         "title": "Ρύθμιση IP Ban Manager",
         "description": "Επιλέξτε ασφαλείς προεπιλεγμένες τιμές. Στη συνέχεια, διαχειριστείτε ζωντανές αποκλεισμούς, αποκλεισμένα δίκτυα, λειτουργία προεπιλεγμένης άρνησης και ειδοποιήσεις από το πάνελ IP Ban Manager ή την οθόνη Ρύθμιση.",
@@ -25,6 +32,7 @@
       "unknown": "[%key:common::config_flow::error::unknown%]"
     },
     "abort": {
+      "invalid_legacy_allowlist": "Η παλιά λίστα περιέχει μη έγκυρη καταχώριση. Ξεκινήστε από την αρχή και εισαγάγετε τις IP χειροκίνητα.",
       "already_configured": "Το IP Ban Manager είναι ήδη ρυθμισμένο.",
       "unsafe_allowlist_network": "Η εισαγόμενη λίστα επιτρεπόμενων περιέχει καταχώριση που θα εμπιστευόταν κάθε διεύθυνση IP."
     }
@@ -108,6 +116,10 @@
     }
   },
   "issues": {
+    "legacy_integration_present": {
+      "title": "Αφαιρέστε την παλιά ενσωμάτωση Ban Allowlist",
+      "description": "Ελέγξτε τις επιτρεπόμενες IP, αφαιρέστε το Ban Allowlist από τις Συσκευές και υπηρεσίες και απεγκαταστήστε το από το HACS ή διαγράψτε τον φάκελο της χειροκίνητης εγκατάστασης. Επανεκκινήστε το Home Assistant."
+    },
     "ip_ban_disabled": {
       "title": "Ενεργοποίηση αποκλεισμών IP HTTP",
       "description": "Οι ενσωματωμένοι αποκλεισμοί IP HTTP του Home Assistant είναι αυτή τη στιγμή απενεργοποιημένοι, οπότε η διαχείριση αποκλεισμών και η προστασία επιτρεπόμενων δεν μπορούν να λειτουργήσουν.\n\nΟρίστε αυτό το κλειδί στην υπάρχουσα ενότητα `http:` στο `configuration.yaml` και επανεκκινήστε το Home Assistant:\n\n```yaml\nhttp:\n  ip_ban_enabled: true\n```"
@@ -118,7 +130,7 @@
     },
     "legacy_yaml_present": {
       "title": "Αφαίρεση παλιού YAML ban_allowlist",
-      "description": "Το IP Ban Manager έχει ήδη εισαγάγει τις παλιές ρυθμίσεις `ban_allowlist:` YAML στην καταχώριση ρύθμισης UI.\n\nΑφαιρέστε το παλιό μπλοκ `ban_allowlist:` από το `configuration.yaml` και επανεκκινήστε το Home Assistant. Η ενσωμάτωση θα συνεχίσει να χρησιμοποιεί τις εισαγμένες ρυθμίσεις UI."
+      "description": "Αφαιρέστε το παλιό μπλοκ `ban_allowlist:` από το `configuration.yaml` και επανεκκινήστε το Home Assistant."
     },
     "legacy_folder_cleanup_failed": {
       "title": "Ο καθαρισμός legacy χρειάζεται προσοχή",
