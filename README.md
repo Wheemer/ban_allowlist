@@ -7,7 +7,7 @@
 
 ### Live IP ban and allowlist management for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-CUSTOM-FD7E14?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](https://github.com/hacs/integration)
+[![Marketplace custom repository](https://img.shields.io/badge/MARKETPLACE-CUSTOM-FD7E14?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](#install)
 [![Home Assistant 2026.4.0+](https://img.shields.io/badge/HOME%20ASSISTANT-2026.4.0%2B-41BDF5?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](https://www.home-assistant.io/)
 [![Latest release](https://img.shields.io/github/v/release/Wheemer/ip-ban-manager?style=for-the-badge&logo=github&logoColor=white&label=RELEASE&labelColor=555555&color=22C55E)](https://github.com/Wheemer/ip-ban-manager/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Wheemer/ip-ban-manager/total?style=for-the-badge&logo=github&logoColor=white&label=DOWNLOADS&labelColor=555555&color=8A2BE2)](https://github.com/Wheemer/ip-ban-manager/releases)
@@ -36,15 +36,17 @@ Requires Home Assistant `2026.4.0` or newer. Designed for Home Assistant OS, Con
 
 ## Install
 
-[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
+[![Add to Home Assistant Marketplace](https://img.shields.io/badge/ADD%20TO-MARKETPLACE-41BDF5?style=for-the-badge&logo=home-assistant&logoColor=white&labelColor=555555)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Wheemer&repository=ip-ban-manager&category=integration)
 
-1. Add `https://github.com/Wheemer/ip-ban-manager` to HACS as an **Integration**, then install it.
+1. In **Settings > Marketplace**, select **Add from link** and paste `https://github.com/Wheemer/ip-ban-manager`, or use the button above. Open the repository and install **IP Ban Manager**.
 2. Restart Home Assistant Core after installing or updating.
 3. Make sure Home Assistant's built-in **IP banning** is enabled; see [HTTP setup](docs/configuration.md#configure) for your HA version.
 4. Open **Settings > Devices & services > Add integration > IP Ban Manager**.
 5. Review your Allowed IPs before enabling restrictive settings.
 
 Open the panel from the integration's **Configure** button. Adding it to the sidebar is optional.
+
+On Home Assistant before 2026.11, use **HACS > Custom repositories** and select **Integration**. See the [installation guide](docs/configuration.md#install) for details.
 
 ### Migrating From Ban Allowlist
 
@@ -54,8 +56,9 @@ or leave it unchecked to start fresh. Other settings are not imported, and Home
 Assistant's existing `ip_bans.yaml` is left in place.
 
 After reviewing the imported list, remove the old **Ban Allowlist** integration
-in **Settings > Devices & services** and uninstall its files in HACS. For a
-manual installation, remove only `custom_components/ban_allowlist`. Remove any
+in **Settings > Devices & services** and uninstall its files in Marketplace
+(HACS on older versions). For a manual installation, remove only
+`custom_components/ban_allowlist`. Remove any
 obsolete `ban_allowlist:` YAML configuration and restart Home Assistant before
 relying on IP Ban Manager. Do not run both integrations together. IP Ban Manager
 shows a Repair reminder while the old config entry is present; it never removes
